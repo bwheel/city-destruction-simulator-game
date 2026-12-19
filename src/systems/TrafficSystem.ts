@@ -6,7 +6,7 @@ import type { CityObject } from '../city/CityObject';
 import type { CityScene } from '../city/CityScene';
 import { otherEnd, type RoadGraph } from '../city/roadGraph';
 import { pointAt, wrapS, type TrackData } from '../city/trackGraph';
-import { CAR_GAP_M, CAR_RESPAWN_S, CAR_SPEED, INTERSECTION_RADIUS, LANE_OFFSET } from '../data/tuning';
+import { CAR_GAP_M, CAR_RESPAWN_S, CAR_SPEED, INTERSECTION_RADIUS, LANE_OFFSET, VEHICLE_STAGE_SPEED } from '../data/tuning';
 import { damp } from '../core/math';
 
 interface CarState {
@@ -38,6 +38,10 @@ interface SiteState {
 }
 
 const Y = new Vector3(0, 1, 0);
+
+function stageSpeed(obj: CityObject): number {
+  return VEHICLE_STAGE_SPEED[Math.min(obj.stage, VEHICLE_STAGE_SPEED.length - 1)] ?? 1;
+}
 
 export class TrafficSystem {
   private cars: CityObject[] = [];
@@ -189,7 +193,8 @@ export class TrafficSystem {
     const st = obj.mover as CarState;
     const prevX = obj.pos.x;
     const prevZ = obj.pos.z;
-    let target = st.speed;
+    // a damaged car limps (§5.3); cars behind keep their gap, so they slow down too
+    let target = st.speed * stageSpeed(obj);
     if (!st.turning) {
       if (this.blockedAhead(obj, st)) target = 0;
       // level crossing: stop before the barrier
@@ -304,7 +309,7 @@ export class TrafficSystem {
     const prevX = obj.pos.x;
     const prevZ = obj.pos.z;
     // keep a gap to the vehicle ahead on the loop
-    let speed = st.speed;
+    let speed = st.speed * stageSpeed(obj);
     for (const other of this.site) {
       if (other === obj || !other.alive) continue;
       const o = other.mover as SiteState;
@@ -318,16 +323,17 @@ export class TrafficSystem {
     obj.rotY = pt.yaw;
     // part animations: digger swings, dump bed tips near the dump spot, mixer drum spins
     if (!obj.tagX) obj.tagX = new Map();
-    if (obj.archetype === 'digger') {
+    const look = obj.def.basicFrom ?? obj.archetype;
+    if (look === 'digger') {
       const sw = Math.sin(st.phase * 1.2) * 0.5;
       obj.tagX.set('turret', new Matrix4().makeRotationY(sw * 0.4));
       obj.tagX.set('arm', pivotX(0, 2.6, 0.6, Math.sin(st.phase * 1.7) * 0.25).premultiply(new Matrix4().makeRotationY(sw * 0.4)));
       obj.tagX.set('bucket', pivotX(0, 2.6, 0.6, Math.sin(st.phase * 1.7) * 0.25).premultiply(new Matrix4().makeRotationY(sw * 0.4)));
-    } else if (obj.archetype === 'dump_truck') {
+    } else if (look === 'dump_truck') {
       const dumpAt = wrapS(st.loop, st.s) / st.loop.length;
       const tip = dumpAt > 0.45 && dumpAt < 0.55 ? Math.sin(((dumpAt - 0.45) / 0.1) * Math.PI) * 0.7 : 0;
       obj.tagX.set('bed', pivotX(0, 1.2, -2.2, -tip));
-    } else if (obj.archetype === 'mixer_truck') {
+    } else if (look === 'mixer_truck') {
       obj.tagX.set('drum', spinAbout(0, 2.3, -0.7, 0, Math.sin(0.25), Math.cos(0.25), st.phase * 2));
     }
     this.commit(obj, prevX, prevZ, dt);

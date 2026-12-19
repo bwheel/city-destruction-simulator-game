@@ -15,6 +15,9 @@ export const PALETTE = {
   glassOpacity: 0.65,
   metal: ['#B8C2CC', '#8E9AA8', '#DDE3EA'],
   bolts: '#FFD23F',
+  /** basic toys: glossy primary toy-block paint (checker pattern, §4.1) */
+  basic: ['#E63946', '#FFD23F', '#4ADE80', '#A78BFA', '#3B82F6'],
+  toyWindow: '#FFF3B0',
   accents: ['#E63946', '#FFD23F', '#4ADE80', '#A78BFA', '#FF5DA2'],
   fireRed: '#E63946',
   policeBlue: '#1D4ED8',

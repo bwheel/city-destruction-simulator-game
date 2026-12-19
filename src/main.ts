@@ -1,7 +1,8 @@
 // Entry: init Rapier, open the save (in-memory for debug flags), start the game.
 import './ui/styles.css';
 import { DebugPanel } from './debug/DebugPanel';
-import { LEVEL_IDS, type LevelId } from './data/levels';
+import { generateCity, materialMix } from './city/CityGenerator';
+import { LEVEL_IDS, LEVELS, type LevelId } from './data/levels';
 import { Game, type DebugFlags } from './game/Game';
 import { initRapier } from './physics/PhysicsWorld';
 import { localStorageAdapter, MemoryStorage, normalize, SaveStore } from './save/SaveStore';
@@ -20,8 +21,17 @@ function readFlags(): DebugFlags {
   };
 }
 
+/** ?mix: log each level's [basic, wood, glass, metal] share of meter value (§7), for tuning weights. */
+function logMaterialMix(): void {
+  for (const def of LEVELS) {
+    const mix = materialMix(generateCity(def)).map((x) => Math.round(x));
+    console.log(`[mix] ${def.id}: [B, W, G, M] = [${mix.join(', ')}]  target [${def.materialMix.join(', ')}]`);
+  }
+}
+
 async function boot(): Promise<void> {
   const flags = readFlags();
+  if (new URLSearchParams(location.search).has('mix')) logMaterialMix();
   const R = await initRapier();
   const usesDebugSave = flags.debug || flags.stress || flags.unlockAll || flags.score !== null || flags.level !== null;
   // Debug flags never touch the real save.

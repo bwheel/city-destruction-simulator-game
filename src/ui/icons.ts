@@ -60,6 +60,7 @@ const ICONS: Record<string, string> = {
   wood: svg(`<rect x="8" y="14" width="48" height="36" rx="4" fill="#F4A259" ${S}/><path d="M12 24 q20-6 40 0 M12 34 q20 6 40 0 M12 43 q20-5 40 0" fill="none" stroke="#C8632A" stroke-width="2.5"/>`),
   glass: svg(`<rect x="10" y="10" width="44" height="44" rx="4" fill="#8EDCFF" ${S}/><path d="M18 44 L36 18 M30 48 L46 24" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`),
   metal: svg(`<rect x="8" y="12" width="48" height="40" rx="4" fill="#B8C2CC" ${S}/><circle cx="16" cy="20" r="3.5" fill="#FFD23F" ${S}/><circle cx="48" cy="20" r="3.5" fill="#FFD23F" ${S}/><circle cx="16" cy="44" r="3.5" fill="#FFD23F" ${S}/><circle cx="48" cy="44" r="3.5" fill="#FFD23F" ${S}/>`),
+  basic: svg(`<rect x="10" y="10" width="44" height="44" rx="6" fill="#E63946" ${S}/><path d="M10 21 h11 v11 h-11z M32 10 h11 v11 h-11z M21 21 h11 v11 h-11z M43 21 h11 v11 h-11z M10 43 h11 v11 h-11z M32 43 h11 v11 h-11z M21 32 h11 v11 h-11z M43 32 h11 v11 h-11z" fill="#FFD23F"/><rect x="10" y="10" width="44" height="44" rx="6" fill="none" ${S}/>`),
   fireTruck: svg(`<rect x="4" y="24" width="40" height="20" rx="3" fill="#E63946" ${S}/><rect x="40" y="28" width="18" height="16" rx="3" fill="#E63946" ${S}/><circle cx="14" cy="48" r="6" fill="${INK}"/><circle cx="46" cy="48" r="6" fill="${INK}"/><path d="M8 18 L40 14" stroke="#DDE3EA" stroke-width="5" stroke-linecap="round"/>`),
 };
 

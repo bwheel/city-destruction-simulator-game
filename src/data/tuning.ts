@@ -39,12 +39,26 @@ export const RESCUE_SKIP_AFTER_S = 3;
 export const RESCUE_MAX_S = 18;
 
 // §5.3 damage states
-export const CRACKED_THRESHOLD = 0.5;
 export const DEBRIS_CRUSH_MAX = 20;
 export const DEBRIS_CRUSH_POWER = 1;
 export const DEBRIS_CRUSH_FORCE_THRESHOLD = 900;
 export const DEBRIS_CRUSH_COOLDOWN_S = 0.4;
 export const WOBBLE_S = 0.25;
+
+// §5.3 any-weapon objects (basic toys) and stages of destruction
+export const STAGES_BY_SIZE = { tiny: 0, small: 1, medium: 2, large: 3, huge: 3, mega: 3 } as const;
+export const STAGE_LEAN_DEG = [0, 2, 4, 6] as const;
+export const STAGE_DARKEN = [0, 0.05, 0.1, 0.15] as const;
+/** the biggest parts holding this share of the volume stay for the final break */
+export const STAGE_CORE_VOLUME_FRACTION = 0.4;
+export const STAGE_SMOKE_PUFF_EVERY_S = 2;
+/** stage 3: dizzy stars and a small idle wobble */
+export const STAGE_DIZZY_EVERY_S = 0.35;
+export const STAGE_IDLE_WOBBLE_EVERY_S = 1.3;
+export const VEHICLE_STAGE_SPEED = [1, 0.8, 0.65, 0.5] as const;
+export const HP_MULT_MAX = 3;
+/** percentage points, test only */
+export const MATERIAL_MIX_TOLERANCE = 10;
 
 // §11.6 debris lifecycle
 export const DEBRIS_SETTLE_S = 4;

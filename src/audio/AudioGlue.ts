@@ -12,11 +12,15 @@ export function wireAudio(bus: EventBus, a: AudioEngine, sfx: Sfx, voice: Voice)
     else sfx.rocketWhoosh();
   });
   bus.on('objectHit', ({ outcome, material, family }) => {
-    if (outcome === 'damaged' && family === 'laser' && material === 'wood') sfx.sizzle();
+    if (outcome !== 'damaged') return;
+    if (material === 'basic') sfx.plasticBonk();
+    else if (family === 'laser' && material === 'wood') sfx.sizzle();
   });
+  bus.on('objectStage', ({ stage }) => sfx.stageClunk(stage));
   bus.on('objectBroken', ({ material, size, family, chain }) => {
     const big = size === 'large' || size === 'huge' || size === 'mega';
-    if (material === 'glass') sfx.shatter(big);
+    if (material === 'basic') sfx.plasticPop(big);
+    else if (material === 'glass') sfx.shatter(big);
     else if (material === 'metal') sfx.crumple();
     else if (family === 'laser') sfx.toastPop();
     else sfx.toastPop();

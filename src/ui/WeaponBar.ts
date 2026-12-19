@@ -1,4 +1,4 @@
-// Three big weapon buttons, ringed in material colours, with material swatches and tier pips (§9.1).
+// Three big weapon buttons, ringed in material colours, with material swatches (+ basic-toy checker) and tier pips (§9.1).
 import { FAMILY_ORDER, type Family } from '../data/materials';
 import { button, h, ico, restartAnim } from './dom';
 import { FAMILY_ICON, MATERIAL_ICON, icon } from './icons';
@@ -17,7 +17,11 @@ export class WeaponBar {
       const pips = h('div', 'pips');
       b.appendChild(pips);
       wrap.appendChild(b);
-      wrap.appendChild(ico(MATERIAL_ICON[f]!, 'swatch'));
+      // the family's own material, plus a small checker block: "this one breaks basic toys too" (§4.1)
+      const sw = h('div', 'swatches');
+      sw.appendChild(ico(MATERIAL_ICON[f]!, 'swatch'));
+      sw.appendChild(ico('basic', 'swatch mini'));
+      wrap.appendChild(sw);
       this.el.appendChild(wrap);
       this.btns.set(f, b);
       this.pips.set(f, pips);

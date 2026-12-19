@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Family, ObjectMaterial } from '../data/materials';
 import { DEBRIS_CRUSH_MAX } from '../data/tuning';
-import { applyDamage, cursorStateFor, effective, previewDamage, type DamageTarget } from './damage';
+import { applyDamage, cursorStateFor, effective, previewDamage, stageForHp, type DamageTarget } from './damage';
 
-const target = (material: ObjectMaterial, hp = 40, minPower = 1): DamageTarget => ({ material, minPower, hp, maxHp: hp, state: 'intact' });
+const target = (material: ObjectMaterial, hp = 40, minPower = 1, stages = 1): DamageTarget => ({ material, minPower, hp, maxHp: hp, state: 'intact', stages, stage: 0 });
 const weapon = (family: Family, damage = 10, power = 1) => ({ kind: 'weapon' as const, family, damage, power });
 
 describe('effectiveness matrix (all 9 cells)', () => {
@@ -23,9 +23,26 @@ describe('effectiveness matrix (all 9 cells)', () => {
   }
 });
 
+describe('basic toys (any weapon)', () => {
+  for (const family of ['laser', 'rail', 'rocket'] as const) {
+    it(`${family} hits basic for full damage, never a boing`, () => {
+      expect(effective(family, 'basic')).toBe(true);
+      const t = target('basic', 40);
+      const r = applyDamage(weapon(family, 10), t);
+      expect(r.outcome).toBe('damaged');
+      expect(r.amount).toBe(10);
+      expect(t.hp).toBe(30);
+      expect(cursorStateFor(family, 1, target('basic'))).toBe('ok');
+    });
+  }
+  it('is still power-gated like everything else', () => {
+    expect(applyDamage(weapon('rail', 10, 1), target('basic', 640, 2)).outcome).toBe('locked');
+  });
+});
+
 describe('catastrophes', () => {
   it('hit every material', () => {
-    for (const m of ['wood', 'glass', 'metal'] as const) {
+    for (const m of ['basic', 'wood', 'glass', 'metal'] as const) {
       const t = target(m, 40);
       expect(applyDamage({ kind: 'catastrophe', power: 2, damage: 100 }, t).outcome).toBe('broken');
     }
@@ -68,7 +85,7 @@ describe('protected and scenery', () => {
 
 describe('debris crush', () => {
   it('is capped and hits any material', () => {
-    for (const m of ['wood', 'glass', 'metal'] as const) {
+    for (const m of ['basic', 'wood', 'glass', 'metal'] as const) {
       const t = target(m, 160);
       const r = applyDamage({ kind: 'debris', power: 1, damage: 500 }, t);
       expect(r.amount).toBe(DEBRIS_CRUSH_MAX);
@@ -80,15 +97,37 @@ describe('debris crush', () => {
   });
 });
 
-describe('cracked threshold at 50%', () => {
-  it('cracks only when below half', () => {
+describe('stages of destruction (§5.3)', () => {
+  it('stageForHp boundaries for 0–3 stages', () => {
+    expect([100, 1, 0].map((hp) => stageForHp(hp, 100, 0))).toEqual([0, 0, 0]);
+    expect([100, 50, 49, 1].map((hp) => stageForHp(hp, 100, 1))).toEqual([0, 0, 1, 1]);
+    expect([100, 67, 66, 34, 33, 1].map((hp) => stageForHp(hp, 100, 2))).toEqual([0, 0, 1, 1, 2, 2]);
+    expect([100, 75, 74, 50, 49, 25, 24, 1].map((hp) => stageForHp(hp, 100, 3))).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    expect(stageForHp(0, 100, 3)).toBe(3);
+  });
+  it('one stage: cracked only when below half', () => {
     const t = target('wood', 40);
-    expect(applyDamage(weapon('laser', 20), t).crackedNow).toBe(false); // exactly 50% is not below
+    const r0 = applyDamage(weapon('laser', 20), t); // exactly 50% is not below
+    expect([r0.stageFrom, r0.stageTo]).toEqual([0, 0]);
     expect(t.state).toBe('intact');
     const r = applyDamage(weapon('laser', 1), t);
-    expect(r.crackedNow).toBe(true);
+    expect([r.stageFrom, r.stageTo]).toEqual([0, 1]);
     expect(t.state).toBe('cracked');
-    expect(applyDamage(weapon('laser', 1), t).crackedNow).toBe(false);
+    const r2 = applyDamage(weapon('laser', 1), t);
+    expect([r2.stageFrom, r2.stageTo]).toEqual([1, 1]);
+  });
+  it('a big hit skips stages and reports them all', () => {
+    const t = target('basic', 160, 1, 3);
+    const r = applyDamage(weapon('rocket', 150), t);
+    expect(r.outcome).toBe('damaged');
+    expect([r.stageFrom, r.stageTo]).toEqual([0, 3]);
+    expect(t.stage).toBe(3);
+    expect(t.state).toBe('cracked');
+  });
+  it('stages never go back down and tiny objects have none', () => {
+    const t = target('basic', 5, 1, 0);
+    expect(applyDamage({ kind: 'debris', power: 1, damage: 2 }, t).stageTo).toBe(0);
+    expect(t.state).toBe('intact');
   });
   it('breaks at 0 and ignores further hits', () => {
     const t = target('wood', 5);

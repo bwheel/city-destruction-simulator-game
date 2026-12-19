@@ -111,6 +111,8 @@ svg { display: block; width: 100%; height: 100%; }
 .weapon .btn.locked .lockbadge { display: block; }
 .lockbadge { display: none; position: absolute; right: -10px; bottom: -8px; width: 46px; height: 46px; }
 .weapon .swatch { width: 52px; height: 36px; }
+.weapon .swatches { display: flex; align-items: flex-end; gap: 2px; }
+.weapon .swatch.mini { width: 26px; height: 26px; }
 .pips { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; }
 .pips i { width: 14px; height: 14px; border-radius: 50%; background: var(--gold); border: 3px solid var(--ink); }
 

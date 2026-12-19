@@ -112,23 +112,26 @@ Mouse-only, tuned for a **real mouse** (the player uses one: left button, right 
 
 ### 4.1 The rule of three
 
-The city is built from three **materials**, each with one signature color *and* one surface pattern, so color-blind players can tell them apart too:
+The city is built from **basic toys** plus three **restricted materials**. Each has one signature color *and* one surface pattern, so color-blind players can tell them apart too:
 
 | Material | Color family | Pattern | What a 7-year-old sees |
 |---|---|---|---|
+| **BASIC toys** (`basic`) | Bright glossy primary paint (red, yellow, green, purple, blue) | Two-tone checker | "Toy blocks", like plastic building bricks. **Every weapon breaks them.** |
 | **WOOD** | Warm orange / tan | Wood-grain stripes | "Wooden blocks", like toy trains and block houses |
 | **GLASS** | Light blue, see-through | Diagonal white shine streaks | "Glass", like windows, domes and greenhouses |
 | **METAL** | Silver gray | Round yellow bolt dots | "Metal", like die-cast trucks, cranes and steel bridges |
 
-Each **weapon family** has the same color as the material it beats. The weapon button's ring color matches, and a small material swatch sits under each button.
+Each **weapon family** has the same color as the restricted material it beats (its "special weapon"). The weapon button's ring color matches, and a small material swatch sits under each button, next to a small checker block that says "this one breaks basic toys too".
 
-| | 🟧 WOOD | 🟦 GLASS | ⬜ METAL |
-|---|---|---|---|
-| 🔫 **Lasers** (orange heat ray) | ✅ **TOAST-POP** | 🔄 boing | 🔄 boing |
-| ⚡ **Railguns / "Bolt"** (blue) | 🔄 boing | ✅ **SHATTER** | 🔄 boing |
-| 🚀 **Rockets** (silver, yellow fins) | 🔄 boing | 🔄 boing | ✅ **CLANG-BOOM** |
-| 🦖 **Catastrophes** | ✅ | ✅ | ✅ (if power is high enough) |
-| 🧱 **Falling debris** | small hits only (power 1, capped) | small hits only | small hits only |
+| | 🧸 BASIC | 🟧 WOOD | 🟦 GLASS | ⬜ METAL |
+|---|---|---|---|---|
+| 🔫 **Lasers** (orange heat ray) | ✅ toasted splinter pop | ✅ **TOAST-POP** | 🔄 boing | 🔄 boing |
+| ⚡ **Railguns / "Bolt"** (blue) | ✅ sparkle shatter | 🔄 boing | ✅ **SHATTER** | 🔄 boing |
+| 🚀 **Rockets** (silver, yellow fins) | ✅ crumple-pop with bolts | 🔄 boing | 🔄 boing | ✅ **CLANG-BOOM** |
+| 🦖 **Catastrophes** | ✅ plain pop | ✅ | ✅ | ✅ (if power is high enough) |
+| 🧱 **Falling debris** | small hits only (power 1, capped) | small hits only | small hits only | small hits only |
+
+- **Basic toys** are never a mismatch: any weapon does full damage (minPower still applies, but basic toys are minPower 1). They break in the style of whatever hit them last, so every weapon feels good on them. A basic hit plays a plastic *bonk* and a basic break a bright *pop* with confetti. Level 1 is mostly basic toys ("everything smashes!"), and each later level has more restricted objects (§7), so the rule of three becomes a skill that matters more on every level.
 
 - **Mismatch = 0 damage**, plus the funny feedback: the object does a squash-and-wobble, a *boing* plays, a little 🔄 bubble with the correct weapon's icon pops out of it, and the correct weapon button pulses once. After the same mismatch 3 times in a row, a voice says "Try blue!" (or orange or silver).
 - **Kid logic** (for the voice and visuals, not text): the laser is hot, so wood gets toasty and pops apart (wood can burn). A super-fast bolt cracks glass, like a pebble hitting a window. A rocket's big boom knocks metal flat.
@@ -201,12 +204,29 @@ HP grows ×4 per class, matching the ×4 per weapon tier, so each new tier "one-
 | huge | 640 | clock tower, tower crane, steel bridge, launch rocket | about 4 tier-3 hits or catastrophes |
 | mega | 2,560 | Robot City Mega Tower | Mixer Bot only (minPower 4) |
 
+**Toughness within a size class:** an archetype can set `hpMult` (×1, ×1.5, ×2 or ×3; default ×1), so `maxHP = round(sizeHP × hpMult)`. It tops out at ×3, below the ×4 jump to the next class, so the size class still says roughly which weapon tier one-shots it. Points and meter credit already scale with maxHP, so tougher toys pay more. Toughness is always shown by look (chunkier walls, battlements) and by the number of damage stages (§5.3), never as a number.
+
 ### 5.2 Object archetypes (v1)
 
 Every archetype is **built procedurally from parts** (boxes, wedges, cylinders and spheres). Those parts render as the intact object and become the debris when it breaks.
 
+Most basic toys reuse a restricted archetype's builder (`basicFrom`) and are then repainted (`repaintBasic`): wood, metal and solid glass parts become checkered toy blocks in seeded primary colours, and window panes become plain light-yellow, so a basic toy never shows a glass cue. Landmarks (clock tower, Mega Tower, launch rocket and the rest) stay restricted: they are the "special" targets.
+
 | Archetype | Material | Size | minPower | Levels | Moves? | Break style |
 |---|---|---|---|---|---|---|
+| Toy bench, toy mailbox | BASIC | tiny | 1 | 1–3 | no | follows the weapon (§4.1) |
+| Toy-block car | BASIC | small | 1 | 1–3 | road | follows the weapon; limps when staged |
+| Toy kiosk (×1.5 HP) | BASIC | small | 1 | 1–4 | no | follows the weapon |
+| Toy cottage, toy shop | BASIC | medium | 1 | 1–5 | no | follows the weapon (2 stages) |
+| Toy train car (behind a wooden engine) | BASIC | medium | 1 | 1–3, 5 | track | follows the weapon |
+| Toy bus (×1.5) | BASIC | medium | 1 | 2–5 | road | follows the weapon |
+| Toy dump truck (×1.5) | BASIC | medium | 1 | 3 | site | follows the weapon |
+| **Toy fort** (×2, battlements) | BASIC | medium | 1 | 2–4 | no | 3 stages: battlements, tower roofs, front wall |
+| Toy barn | BASIC | large | 1 | 1 | no | 3 stages |
+| **Block tower** (×1.5, stacked toy blocks) | BASIC | large | 1 | 1–4 | no | each stage knocks a layer off the top |
+| **Toy apartment** (×2, chunky 4-storey) | BASIC | large | 1 | 3–5 | no | roof bits, then the top floors |
+| Toy bridge (Train Town's road bridge, ×1.5) | BASIC | large | 1 | 1 | no | 3 stages |
+| Toy hover car | BASIC | small | 1 | 5 | road | follows the weapon |
 | Fence segment, sawhorse, bench, mailbox | WOOD | tiny | 1 | 1–3 | no | splinter |
 | Wooden power pole (+ wires) | WOOD | tiny | 1 | 1–2 | no | topple. Wires snap and droop to the ground, then fade. |
 | Tree (trunk + chunky canopy blocks) | WOOD | small | 1 | all | no | splinter (canopy blocks bounce) |
@@ -239,12 +259,28 @@ Infrastructure covered in v1: roads (indestructible), road and rail **bridges** 
 ### 5.3 Damage states and breaking
 
 - **Hit (HP > 0):** squash-and-wobble (scale spring, 0.25 s), a puff at the impact point, and a material sound.
-- **Below 50% HP:** "cracked" state. 1–3 outer parts pop off as small debris, the object leans 2–4°, and its color darkens 10%.
+- **Stages of destruction** (every material, one system): an object falls apart in 0–3 visible stages before it breaks, so a kid can see "nearly there!" without a health bar. The stage count defaults by size and an archetype can override it (`stages`):
+
+  | Size | Stages | Reached when HP drops below |
+  |---|---|---|
+  | tiny | 0 | (breaks on the first hit) |
+  | small | 1 | 50% |
+  | medium | 2 | 67%, 33% |
+  | large / huge / mega | 3 | 75%, 50%, 25% |
+
+  | Stage | Parts that pop off | Pose | Extra (cartoon only) |
+  |---|---|---|---|
+  | 1 "dented" | small trim: chimney, shutters, signs, a car's cabin | lean 2° | darken 5%, small puff |
+  | 2 "wobbly" | the top section: roof, upper floor, cab | lean 4° | darken 10%, a white cartoon smoke puff every 2 s |
+  | 3 "barely standing" | a side wall, a layer of blocks, a wheel that rolls away | lean 6°, small idle wobble | darken 15%, **dizzy stars** circling the top |
+
+  Which parts go at which stage is decided once per object when it spawns (`logic/stages.ts` `assignStages`): hand-tuned `stage` tags on the key builders, otherwise an automatic split that keeps the biggest parts (≥ 40% of the volume) for the break and peels the rest top-first. One big hit can skip stages; every skipped stage plays at once. Each stage plays a clunk that rises in pitch and a small "+" pop, but stages give **no meter credit** (the §6.3 goal maths is unchanged). A staged vehicle limps: its speed is scaled by 1 / 0.8 / 0.65 / 0.5 per stage, and the cars behind keep their gap, so they slow down too (trains keep their speed). The state model keeps `cracked`, meaning stage ≥ 1.
 - **0 HP: break.** The intact object is removed and its parts spawn as debris with an impulse away from the hit point, an upward kick and random spin. Break styles:
   - **pop apart:** parts fly as they are.
   - **splinter (wood):** like pop apart, plus 3–6 tiny "stick" pieces. Wood broken by the heat ray flies off toasted (one shade darker) with orange sparkles.
   - **shatter (glass):** each glass part splits into 2–4 shards with a sparkle. Shards live a short time (2 s) and then twinkle away.
   - **crumple-pop (metal):** a 0.15 s squash, then it pops into parts with 2–3 bonus "bolt" and "spring" bits.
+  - **basic toys** take the style of the weapon that broke them: laser → toasted splinter, bolt → sparkle shatter, rocket → crumple-pop, catastrophe → plain pop.
   - **topple (tall things):** the whole object first becomes **one** dynamic rigid body (compound collider) and gets a torque away from the hit. When it lands hard on the ground it switches to *pop apart*. This is cheap and very satisfying.
 - **Moving vehicles** pass their velocity on to their debris.
 
@@ -271,6 +307,7 @@ levelMultiplier(L)    = 2^(L−1)                     → 1, 2, 4, 8, 16
 meterCredit(object)   = object.maxHP × levelMultiplier(L)   (no combo, so goals stay predictable)
 weaponDamage(tier)    = familyBaseDamage × 4^(tier−1)       (rocket 10, laser 8, railgun 15)
 objectHP(class)       = 10 × 4^k  for small..mega (k = 0..4); tiny = 5
+object.maxHP          = round(objectHP(class) × hpMult)   (hpMult 1, 1.5, 2 or 3; §5.1)
 levelGoal(L)          ≈ 800 × 2.9^(L−1), rounded to a friendly number
 ```
 
@@ -364,25 +401,27 @@ Equipped from the **Toy Box** menu (icons only):
 
 **Version 1 has 5 levels**, in this order:
 
-| # | Theme | Why this order | City size | Destructible objects (approx.) | Material mix (W/G/M) | Gated teasers | Moving things | Level catastrophe moment |
+| # | Theme | Why this order | City size | Destructible objects (approx.) | Material mix (B/W/G/M) | Gated teasers | Moving things | Level catastrophe moment |
 |---|---|---|---|---|---|---|---|---|
-| 1 | **Train Town** | His favorites (trains and cars), lots of wood for the starter heat ray, and the onboarding | 3×3 blocks, ~60 m | ~55 | 80 / 10 / 10 | glass greenhouse, steel water tower, steel bridge (🔒), clock tower (🔒 power 2) | 1 wooden train loop with a crossing and a wooden bridge over a creek; 6 wooden cars | none (the UFO Grabber unlocks right after) |
-| 2 | **Dino Park** | Introduces glass and the Zip Bolt; dinos for the Stomper | 4×4, ~80 m | ~80 | 50 / 45 / 5 | observation tower (🔒 power 2) | 1 train, 8 cars, a park tram | UFO Grabber (early) and Stomper (late) unlock here |
-| 3 | **Construction Zone** | Introduces metal and the rockets | 4×4 plus a building site, ~90 m | ~110 | 30 / 15 / 55 | tower cranes and steel bridge (🔒 power 2) | diggers, dump trucks, bulldozers and mixer trucks on site loops; 8 metal cars | Runaway Train unlocks here; send it through the building site |
-| 4 | **Space Port** | Big shiny targets; the Meteor Shower unlocks here | 5×5, ~110 m | ~150 | 15 / 45 / 40 | launch rocket (🔒 power 3), control tower (🔒 power 2) | elevated maglev, moon buggies, fuel trucks | **The rocket launches** at the end, in the celebration (rebuilt if it was destroyed) |
-| 5 | **Robot City** (finale) | Everything at once, the biggest numbers, the giant robot | 6×6, ~130 m | ~200 | 25 / 35 / 40 | **Mega Tower (🔒 power 4)** | hover cars, maglev, a train | Mixer Bot versus the Mega Tower |
+| 1 | **Train Town** | His favorites (trains and cars), "everything smashes!" with the starter heat ray, and the onboarding | 3×3 blocks, ~60 m | ~55 | 70 / 20 / 5 / 5 | glass phone booth, steel water tower, clock tower (🔒 power 2) | 1 train loop (wooden engine, toy cars) with a crossing and a wooden bridge over a creek; 5 toy cars and 1 wooden car | none (the UFO Grabber unlocks right after) |
+| 2 | **Dino Park** | Introduces glass and the Zip Bolt; dinos for the Stomper | 4×4, ~80 m | ~80 | 55 / 15 / 25 / 5 | observation tower (🔒 power 2) | 1 train, 7 cars and a toy bus, a park tram | UFO Grabber (early) and Stomper (late) unlock here |
+| 3 | **Construction Zone** | Introduces metal and the rockets | 4×4 plus a building site, ~90 m | ~110 | 40 / 10 / 10 / 40 | tower cranes and steel bridge (🔒 power 2) | diggers, dump trucks (2 toy), bulldozers and mixer trucks on site loops; metal and toy cars, buses | Runaway Train unlocks here; send it through the building site |
+| 4 | **Space Port** | Big shiny targets; the Meteor Shower unlocks here | 5×5, ~110 m | ~150 | 25 / 5 / 40 / 30 | launch rocket (🔒 power 3), control tower (🔒 power 2) | elevated maglev, moon buggies, fuel trucks | **The rocket launches** at the end, in the celebration (rebuilt if it was destroyed) |
+| 5 | **Robot City** (finale) | Everything at once, the biggest numbers, the giant robot | 6×6, ~130 m | ~200 | 15 / 10 / 30 / 45 | **Mega Tower (🔒 power 4)** | hover cars, maglev, a train | Mixer Bot versus the Mega Tower |
 
 **Theme details**
 
-1. **Train Town:** wooden houses with colored roofs, a red train station, a barn, fields and trees, a creek with a wooden rail bridge, a level crossing with a barrier and bell, a wooden power-pole line, a clock tower in the square, a fire station and a police station.
+1. **Train Town:** toy-block houses, shops, block towers and forts, a few wooden houses, a red train station, a toy barn, fields and trees, a creek with a wooden rail bridge, a level crossing with a barrier and bell, a wooden power-pole line, a clock tower in the square, a fire station and a police station.
 2. **Dino Park:** a city around a dinosaur-themed park: the glass **Fossil Museum dome**, a glass gift shop and greenhouses, wooden playgrounds and a fence maze, giant ferns (trees), a volcano mountain (scenery) with a fountain, footprint-shaped ponds, a park tram, and an observation tower. **No dinosaur figures are targets** (only the Stomper toy, and it is the player's).
 3. **Construction Zone:** a half-built skyscraper frame, 2 tower cranes, a mobile crane, a fleet of diggers, dump trucks, bulldozers and mixer trucks, girder stacks, wooden site offices and sawhorses, a nearly finished glass office tower, a steel road bridge and metal power pylons.
 4. **Space Port:** a launch pad with a giant striped toy rocket, glass habitat domes, a glass control tower, radar and satellite dishes, fuel tanks (they burst into confetti), an elevated maglev loop and moon buggies.
 5. **Robot City:** futuristic glass and metal towers, robot-shaped statue buildings, hover cars on raised roads, a maglev, a classic train loop and the **Mega Tower** in the center. Completing it plays a **finale celebration**: all the rescue vehicles parade, the camera does a fireworks flyover, and the screen says "★ YOU DID IT, PLAYER 1! ★".
 
+**Material mix** is the share of **meter value** (maxHP), not of object count, because big things count, and it is `[basic, wood, glass, metal]` in `materialMix`. The restricted share (wood + glass + metal) goes up every level: about 30% → 45% → 60% → 75% → 85%. A unit test generates every city and checks each share is within ±10 points of its target and that the restricted share rises strictly from level to level. `?mix` logs the computed shares. Later levels add more restricted objects but never *require* them: basic toys alone may fill the meter (no fail states).
+
 **Win condition to advance:** fill the Boom Meter (goal in §6.3). Completing level N unlocks level N+1 on the **Level Map** (5 toy islands linked by a dotted train track, where a little train icon moves to the selected island). Every completed level stays replayable.
 
-**Level data** lives in `src/data/levels.ts`: `{ id, name, seed, gridSize, blockSize, themeId, palette, archetypeWeights, landmarks[], roads, tracks, vehicleCounts, goal, starThresholds, musicTrackId, rescueReward }`. Cities are **generated from a seed** at load time, so the same level always looks the same.
+**Level data** lives in `src/data/levels.ts`: `{ id, name, seed, gridSize, blockSize, themeId, palette, archetypeWeights, landmarks[], roads, tracks, vehicleCounts, goal, starThresholds, musicTrackId, rescueReward, materialMix }`. Cities are **generated from a seed** at load time, so the same level always looks the same.
 
 **Post-v1 levels:** Airport, Snowy Toy Town, Volcano Island, Moon Base, Harbor with toy boats, and a Sandbox / Free Play mode with all items and endless respawns.
 
@@ -719,7 +758,7 @@ Tests live next to the code as `*.test.ts` (e.g. `src/logic/scoring.test.ts`).
 12. Renderer.render
 13. PerfGovernor sample
 
-Systems talk through the **typed event bus** (`objectHit`, `objectBroken`, `mismatch`, `locked`, `comboChanged`, `meterFull`, `unlock`, `catastropheStarted`, `catastropheEnded`, …). Audio, UI and the save store only *listen*, which keeps gameplay code free of UI and audio calls.
+Systems talk through the **typed event bus** (`objectHit`, `objectStage`, `objectBroken`, `mismatch`, `locked`, `comboChanged`, `meterFull`, `unlock`, `catastropheStarted`, `catastropheEnded`, …). Audio, UI and the save store only *listen*, which keeps gameplay code free of UI and audio calls.
 
 ### 11.5 Game state model
 
@@ -753,12 +792,14 @@ interface LevelRuntime {
 interface CityObject {
   id: number;
   archetypeId: string;
-  material: 'wood' | 'glass' | 'metal' | 'protected' | 'scenery';
+  material: 'basic' | 'wood' | 'glass' | 'metal' | 'protected' | 'scenery';
   sizeClass: 'tiny' | 'small' | 'medium' | 'large' | 'huge' | 'mega';
   hp: number;
-  maxHp: number;
+  maxHp: number;            // sizeHP × hpMult (§5.1)
   minPower: 1 | 2 | 3 | 4;
-  state: 'intact' | 'cracked' | 'toppling' | 'broken';
+  state: 'intact' | 'cracked' | 'toppling' | 'broken';   // cracked = stage ≥ 1
+  stages: number;           // 0–3 damage stages before the break (§5.3)
+  stage: number;            // stages reached so far
   parts: PartRef[];         // instance slots in InstancedBatches
   colliderHandle: number;   // fixed (static) or kinematic collider
   mover?: MoverState;       // road/track follower
@@ -917,7 +958,8 @@ Code for every milestone was written in one pass on branch `v1-implementation` (
 - [ ] M11 Levels 4–5 content and Catastrophes II — code done; needs a full L1→finale run without `?debug`
 - [ ] M12 Onboarding and hints — code done; needs the §14.3 kid playtest
 - [ ] M13 Cosmetics, Garage, Settings and parent gate — code done (the Garage "turntable" is the owned vehicles circling on the menu city)
-- [ ] M14 Polish, performance pass, v1.0 release — not started (needs playtests on the family laptop)
+- [ ] M14 Basic toys and damage stages — code done (2026-12-19, `plans/any-weapon-objects-and-destruction-stages.md`); needs the level-length playtest and the §14.3 "which ones can the orange zapper break?" check
+- [ ] M15 Polish, performance pass, v1.0 release — not started (needs playtests on the family laptop)
 
 ### Milestones
 
@@ -978,7 +1020,11 @@ Code for every milestone was written in one pass on branch `v1-implementation` (
 - Toy Box (train paints, cursors, skins), Garage turntable, the full Settings screen, quality selector, screen-shake toggle, and the parent gate with hold-to-reset.
 - *Done when:* equipped cosmetics persist across reloads; reset works only through the gate; a child can't trigger a reset by mashing.
 
-**M14: Polish, performance pass, v1.0 release**
+**M14: Basic toys and damage stages**
+- A fourth material, **basic toys**, that every weapon breaks (§4.1); per-archetype toughness `hpMult` (§5.1); 0–3 visible stages of destruction for every object, replacing the single cracked state (§5.3); new basic archetypes and the three new builders (toy fort, block tower, toy apartment); the level mix moves from mostly basic to mostly restricted (§7).
+- *Done when:* every family fully damages basic objects; objects above tiny show their stages visibly and audibly; staged vehicles slow down; the §7 mix test and the §6.3 invariant pass; a 7-year-old can point at the toys the orange zapper breaks (basic *and* wood) without being told.
+
+**M15: Polish, performance pass, v1.0 release**
 - Tune numbers from playtests; a perf pass on the target laptop for every level; check browsers: **Firefox and Chrome on the Pop!_OS MacBook first** (required); Chrome, Edge and Safari elsewhere are nice-to-have; favicon and title; tag `v1.0`.
 - *Done when:* all §14.2 checklists pass on the family laptop, there are no console errors, and a full playthrough has been watched with the real player.
 
@@ -990,7 +1036,7 @@ Code for every milestone was written in one pass on branch `v1-implementation` (
 
 | Module | Must test |
 |---|---|
-| `logic/damage` | All 9 family × material cells; catastrophes hit all materials; power-gating boundaries (power = minPower works, power < minPower = 0); protected objects never take damage; debris crush cap; cracked threshold at 50% |
+| `logic/damage` | All 9 family × material cells; catastrophes hit all materials; power-gating boundaries (power = minPower works, power < minPower = 0); protected objects never take damage; debris crush cap; every family hits basic toys; stage boundaries for 0–3 stages and skipped stages |
 | `logic/scoring` | `points()` with the level multiplier and every combo bracket; combo timeout at exactly 1.5 s; meter credit ignores combo; star thresholds |
 | `logic/progression` | Unlocks for a given lifetime score (thresholds inclusive); level unlocking on completion; derived unlocks union the stored list; **guarantee invariant** for all 5 levels using generated cities; thresholds strictly increasing; no duplicate ids |
 | `save/*` | Defaults are valid; round trip; corrupt JSON → backup → fresh; validation rejects wrong types; migration chain; memory adapter when localStorage throws; debounce; debug flags never write |
@@ -1006,7 +1052,7 @@ Rendering, physics feel and audio are checked by hand, not unit-tested.
 - [ ] No errors or warnings in the console during 5 minutes of play.
 - [ ] FPS overlay (`?debug`) shows ≥ 55 during heavy destruction on the target laptop.
 - [ ] Every action added in this milestone works with a mouse (primary). Click-then-click placement also works.
-- [ ] At M2, M7, M11 and M14: play 10 minutes on the **real 2015 MacBook Pro** (Pop!_OS, Firefox) and watch for thermal slowdown.
+- [ ] At M2, M7, M11 and M15: play 10 minutes on the **real 2015 MacBook Pro** (Pop!_OS, Firefox) and watch for thermal slowdown.
 - [ ] Window resize (small window, then full screen) keeps the HUD usable.
 
 **Milestone-specific:** check the milestone's "Done when" items, plus:
@@ -1097,7 +1143,13 @@ Extra themes (Airport, Snowy Town, Volcano Island, Moon Base, Harbor); Sandbox /
 | `GOAL_MAX_FRACTION_OF_AVAILABLE` | 0.6 | 6.3 |
 | `STAR_FACTORS` | 1.0, 1.5, 2.2 | 6.3 |
 | `BONUS_TIME_S` | 30 | 2 |
-| `CRACKED_THRESHOLD` | 0.5 | 5.3 |
+| `STAGES_BY_SIZE` | tiny 0, small 1, medium 2, large+ 3 | 5.3 |
+| `STAGE_LEAN_DEG` / `STAGE_DARKEN` | [0, 2, 4, 6] / [0, 0.05, 0.1, 0.15] | 5.3 |
+| `STAGE_CORE_VOLUME_FRACTION` | 0.4 | 5.3 |
+| `STAGE_SMOKE_PUFF_EVERY_S` / `STAGE_DIZZY_EVERY_S` / `STAGE_IDLE_WOBBLE_EVERY_S` | 2 / 0.35 / 1.3 | 5.3 |
+| `VEHICLE_STAGE_SPEED` | [1, 0.8, 0.65, 0.5] | 5.3 |
+| `HP_MULT_MAX` | 3 | 5.1 |
+| `MATERIAL_MIX_TOLERANCE` (test only) | 10 percentage points | 7 |
 | `DEBRIS_CRUSH_MAX` | 20 | 4.1 |
 | `DEBRIS_SETTLE_S` / `RUBBLE_LIFETIME_S` / `GLASS_SHARD_LIFETIME_S` | 4 / 20 / 2 | 11.6 |
 | `MAX_ROCKETS_IN_FLIGHT` | 12 | 4.3 |

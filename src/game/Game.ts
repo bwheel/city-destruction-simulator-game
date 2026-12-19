@@ -13,7 +13,7 @@ import { Loop } from '../core/loop';
 import { CATASTROPHES, type CatastropheId } from '../data/catastrophes';
 import { TRAIN_PAINT_COLORS, type CosmeticSlot } from '../data/cosmetics';
 import { levelDef, LEVEL_IDS, type LevelId } from '../data/levels';
-import { FAMILY_BEATS, FAMILY_ORDER, FAMILY_VOICE, type Family } from '../data/materials';
+import { FAMILY_BEATS, FAMILY_ORDER, FAMILY_VOICE, familyBeating, type Family } from '../data/materials';
 import { rescueRewardFor } from '../data/rescue';
 import {
   AUTOSAVE_INTERVAL_S,
@@ -752,6 +752,10 @@ export class Game {
 
   private wireGameEvents(): void {
     const bus = this.bus;
+    // a damage stage: a small "+" pop as a reward beat (no meter credit, §5.3)
+    bus.on('objectStage', (e) => {
+      if (this.level && (this.state === 'playing' || this.state === 'bonus')) this.hud.pop(e.at.x, e.at.y + 1, e.at.z, '+'.repeat(Math.min(3, e.stage)));
+    });
     bus.on('objectBroken', (e) => {
       const lvl = this.level;
       if (!lvl || e.points <= 0) return;
@@ -1060,7 +1064,7 @@ export class Game {
     if (this.placing) state = 'placing';
     else if (obj && w) {
       state = cursorStateFor(lvl.selectedFamily, w.power, obj);
-      if (state === 'swap') correct = FAMILY_ORDER.find((f) => FAMILY_BEATS[f] === obj.material) ?? null;
+      if (state === 'swap') correct = familyBeating(obj.material);
       // first hover over a padlock / wrong weapon: a little hint
       if (state === 'locked' && !this.firstLockHover && !this.save.tutorial.firstLock) {
         this.firstLockHover = true;
@@ -1103,10 +1107,11 @@ export class Game {
     const t = this.rig.target;
     for (const o of this.scene.objects) {
       if (!o.targetable || o.moving || o.material === 'scenery' || o.material === 'protected') continue;
-      if (preferBig && (o.material !== 'wood' || o.size === 'tiny' || o.size === 'small')) continue;
+      // L1 tutorial arrow: a basic toy or wooden thing, medium or bigger
+      if (preferBig && ((o.material !== 'wood' && o.material !== 'basic') || o.size === 'tiny' || o.size === 'small')) continue;
       cands.push({ id: o.id, material: o.material, minPower: o.minPower, broken: !o.alive, dist2: (o.pos.x - t.x) ** 2 + (o.pos.z - t.z) ** 2, maxHp: o.maxHp });
     }
-    const pick = pickHintTarget(cands, this.unlockedSet, preferBig);
+    const pick = pickHintTarget(cands, this.unlockedSet, preferBig, this.level?.selectedFamily);
     return pick ? (this.scene.objects[pick.id] ?? null) : null;
   }
 
@@ -1168,7 +1173,8 @@ export class Game {
       const t = this.hintTarget(false);
       if (t) {
         this.hud.pointArrowAt({ x: t.pos.x, y: t.height + 1, z: t.pos.z });
-        const fam = FAMILY_ORDER.find((f) => FAMILY_BEATS[f] === t.material);
+        // basic toys break with any weapon: no button to pulse
+        const fam = familyBeating(t.material);
         this.hintPulseT -= 0.5;
         if (fam && this.hintPulseT <= 0) {
           this.hintPulseT = 2;
@@ -1188,7 +1194,7 @@ export class Game {
     const alive = this.scene.objects.filter((o) => o.targetable && o.material !== 'scenery' && o.material !== 'protected');
     const o = alive[Math.floor(Math.random() * alive.length)];
     if (!o) return;
-    const fam = FAMILY_ORDER.find((f) => FAMILY_BEATS[f] === o.material) ?? 'laser';
+    const fam = familyBeating(o.material) ?? this.level.selectedFamily;
     if (fam !== this.level.selectedFamily) this.selectFamily(fam);
     const c = o.center(this.v).project(this.rig.camera);
     this.ndcX = c.x;
@@ -1250,6 +1256,8 @@ export class Game {
       cars: this.traffic.carCount,
       score: this.level?.score ?? 0,
       lifetime: this.save.lifetimeScore,
+      hover: this.hovered ? `${this.hovered.archetype} (${this.hovered.material})` : '-',
+      hoverHp: this.hovered ? `hp ${Math.ceil(this.hovered.hp)}/${this.hovered.maxHp} stage ${this.hovered.stage}/${this.hovered.stages}` : '-',
       renderer: this.renderer.rendererString,
     };
   }

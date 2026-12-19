@@ -1,5 +1,5 @@
 // Seed + level data → CityLayout (pure: no three/rapier). Same seed → identical city.
-import { archetype } from '../data/archetypes';
+import { archetype, hpFor } from '../data/archetypes';
 import type { LevelDef } from '../data/levels';
 import { CAR_GAP_M, LANE_OFFSET, TRAIN_CAR_SPACING } from '../data/tuning';
 import { Rng } from '../core/rng';
@@ -704,4 +704,22 @@ export function generateCity(def: LevelDef, gen: GenerateOptions = {}): CityLayo
 /** Archetype ids of every destructible object (for the §6.3 invariant). */
 export function destructibleArchetypes(layout: CityLayout): string[] {
   return layout.objects.map((o) => o.archetype).filter((a) => archetype(a).material !== 'protected');
+}
+
+/**
+ * Share of meter value per material, in percent, as [basic, wood, glass, metal] (§7).
+ * Meter value is maxHP × level multiplier, so within one level the share is by max HP.
+ */
+export function materialMix(layout: CityLayout): [number, number, number, number] {
+  const sums = { basic: 0, wood: 0, glass: 0, metal: 0 } as Record<string, number>;
+  let total = 0;
+  for (const o of layout.objects) {
+    const def = archetype(o.archetype);
+    if (!(def.material in sums)) continue;
+    const hp = hpFor(def);
+    sums[def.material]! += hp;
+    total += hp;
+  }
+  const pct = (m: string): number => (total ? (100 * sums[m]!) / total : 0);
+  return [pct('basic'), pct('wood'), pct('glass'), pct('metal')];
 }

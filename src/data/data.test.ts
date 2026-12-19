@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { build, hasBuilder } from '../city/builders';
 import { allPaletteColors } from '../render/palette';
-import { ARCHETYPES, hpForSize } from './archetypes';
+import { ARCHETYPES, hpFor, hpForSize, stagesFor } from './archetypes';
 import { CATASTROPHES } from './catastrophes';
 import { COSMETICS } from './cosmetics';
 import { LEVELS } from './levels';
@@ -14,6 +14,38 @@ const HEX = /^#[0-9A-Fa-f]{6}$/;
 describe('data integrity', () => {
   it('HP per size class', () => {
     expect(['tiny', 'small', 'medium', 'large', 'huge', 'mega'].map((s) => hpForSize(s as never))).toEqual([5, 10, 40, 160, 640, 2560]);
+  });
+  it('hpFor applies the toughness multiplier, capped at ×3', () => {
+    expect(hpFor({ size: 'medium' })).toBe(40);
+    expect(hpFor({ size: 'medium', hpMult: 2 })).toBe(80);
+    expect(hpFor({ size: 'large', hpMult: 1.5 })).toBe(240);
+    expect(hpFor({ size: 'small', hpMult: 5 as never })).toBe(30);
+    for (const d of Object.values(ARCHETYPES)) {
+      expect(hpFor(d), d.id).toBeLessThanOrEqual(hpForSize(d.size) * 3);
+      // tougher toys stay below the next size class (×4)
+      expect(hpFor(d), d.id).toBeLessThan(hpForSize(d.size) * 4);
+    }
+  });
+  it('basic toys: every basicFrom has a builder, every archetype has 0–3 stages', () => {
+    for (const d of Object.values(ARCHETYPES)) {
+      if (d.basicFrom) {
+        expect(ARCHETYPES[d.basicFrom], d.id).toBeDefined();
+        expect(hasBuilder(d.id), d.id).toBe(true);
+        expect(d.material).toBe('basic');
+      }
+      const n = stagesFor(d);
+      expect(n, d.id).toBeGreaterThanOrEqual(0);
+      expect(n, d.id).toBeLessThanOrEqual(3);
+      if (d.size === 'tiny') expect(n, d.id).toBe(0);
+    }
+  });
+  it('basic toys never show a glass cue', () => {
+    for (const d of Object.values(ARCHETYPES)) {
+      if (d.material !== 'basic') continue;
+      const kinds = build(d.id, 3).parts.map((p) => p.kind);
+      expect(kinds, d.id).not.toContain('glass');
+      expect(kinds, d.id).toContain('basic');
+    }
   });
   it('weapon damage ×4 per tier', () => {
     expect([WEAPONS.laser1.damage, WEAPONS.laser2.damage, WEAPONS.laser3.damage]).toEqual([8, 32, 128]);

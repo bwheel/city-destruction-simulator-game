@@ -8,6 +8,7 @@ import {
   bestWeapon,
   breakableWith,
   completeLevel,
+  weaponFor,
   deriveUnlocked,
   guaranteedScoreAtStart,
   unlocksAt,
@@ -66,6 +67,26 @@ describe('breakableWith', () => {
     expect(breakableWith('metal', 2, s)).toBe(true);
     expect(breakableWith('metal', 3, s)).toBe(false);
     expect(breakableWith('protected', 1, s)).toBe(false);
+  });
+  it('basic toys break with any unlocked weapon', () => {
+    expect(breakableWith('basic', 1, new Set(['laser1']))).toBe(true);
+    expect(breakableWith('basic', 1, new Set(['rocket1']))).toBe(true);
+    expect(breakableWith('basic', 2, new Set(['laser1']))).toBe(false);
+    expect(breakableWith('basic', 1, new Set())).toBe(false);
+  });
+});
+
+describe('weaponFor', () => {
+  it('keeps the selected family for basic toys (no pointless swap)', () => {
+    const s = new Set(['laser1', 'rail1', 'rocket1']);
+    expect(weaponFor('basic', 1, s, 'rocket')).toBe('rocket');
+    expect(weaponFor('basic', 1, s, 'rail')).toBe('rail');
+    expect(weaponFor('basic', 1, s)).toBe('laser');
+  });
+  it('restricted materials still need their family', () => {
+    const s = new Set(['laser1', 'rail1', 'rocket1']);
+    expect(weaponFor('glass', 1, s, 'rocket')).toBe('rail');
+    expect(weaponFor('metal', 1, new Set(['laser1']), 'laser')).toBeNull();
   });
 });
 
