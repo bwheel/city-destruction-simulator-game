@@ -120,6 +120,17 @@ export const UNLOCK_SLOWMO_SCALE = 0.25;
 // §9 UI
 export const HUD_HZ = 30;
 export const MAX_POINT_POPS = 20;
+/** hover this long before a button explains itself (picture bubble + voice) */
+export const HOVER_EXPLAIN_DELAY_S = 0.4;
+/** each button's voice line plays once per session, so it never nags */
+export const HOVER_VOICE_ONCE = true;
+/** sparkle trails from breaks into the Boom Meter for the first N breaks of each level */
+export const METER_TRAIL_BREAKS = 5;
+export const METER_TRAIL_S = 0.7;
+/** level start: the Boom Meter's flag waves and an arrow points at it */
+export const METER_GOAL_CUE_S = 2.4;
+/** results screen: seconds per Next Toy ring segment */
+export const RESULTS_RING_STEP_S = 0.9;
 
 // Catastrophe recharge: each level starts with every unlocked catastrophe charged (SPEC §4.4 note).
 export const CATASTROPHE_START_CHARGED = true;

@@ -1,7 +1,9 @@
 // Catastrophe buttons with charge rings. Drag onto the city, or click then click the city (§3, §9.1).
 import { CATASTROPHE_LIST, CATASTROPHES } from '../data/catastrophes';
-import { h, restartAnim, uiSound } from './dom';
+import { LOCKED_VOICE } from '../data/uiExplain';
+import { attachExplain, h, restartAnim, uiSound } from './dom';
 import { CATASTROPHE_ICON, icon } from './icons';
+import { progressRing, type ProgressRing } from './ProgressRing';
 
 export interface TrayCallbacks {
   /** drag/arm started (returns false if not ready) */
@@ -12,6 +14,8 @@ export interface TrayCallbacks {
   drop(x: number, y: number, onTray: boolean): void;
   /** clicked without dragging: arm for click-then-click, or cancel if already armed */
   toggleArm(id: string): void;
+  /** hover explain: show (or stop) the ghost hand dragging this catastrophe onto the city */
+  demo?(id: string, on: boolean): void;
 }
 
 const CIRC = 2 * Math.PI * 46;
@@ -20,8 +24,35 @@ export class CatastropheTray {
   readonly el = h('div', 'tray');
   private items = new Map<string, { wrap: HTMLDivElement; btn: HTMLButtonElement; ring: SVGCircleElement }>();
   private wiggleT = 0;
+  /** the next locked catastrophe: a dark silhouette with a padlock and a progress ring (§9.1) */
+  private locked: { wrap: HTMLDivElement; icon: HTMLDivElement; ring: ProgressRing; id: string | null };
 
-  constructor(private readonly cb: TrayCallbacks) {}
+  constructor(private readonly cb: TrayCallbacks) {
+    const wrap = h('div', 'cat next-locked');
+    const ic = h('div', 'silhouette');
+    wrap.appendChild(ic);
+    const ring = progressRing('lockring', '#FFD23F');
+    const badge = h('div', 'lockbadge', icon('lock'));
+    badge.appendChild(ring.el);
+    wrap.appendChild(badge);
+    wrap.style.display = 'none';
+    attachExplain(wrap, () => ({ key: 'locked-cat', icon: 'gift', anim: 'bounce', voice: LOCKED_VOICE }));
+    this.locked = { wrap, icon: ic, ring, id: null };
+    this.el.appendChild(wrap);
+  }
+
+  /** Show the next locked catastrophe as a silhouette (or nothing when all are unlocked). */
+  setNextLocked(id: string | null, fraction: number): void {
+    const l = this.locked;
+    if (id !== l.id) {
+      l.id = id;
+      l.wrap.style.display = id ? '' : 'none';
+      if (id) l.icon.innerHTML = icon(CATASTROPHE_ICON[id] ?? 'star');
+    }
+    l.ring.set(fraction);
+    // keep the silhouette last in the tray
+    if (this.el.lastElementChild !== l.wrap) this.el.appendChild(l.wrap);
+  }
 
   /** Show only unlocked catastrophes (hidden until their first unlock). */
   setUnlocked(ids: string[]): void {
@@ -57,7 +88,7 @@ export class CatastropheTray {
     const after = [...this.items.keys()].filter((k) => order.indexOf(k as never) < order.indexOf(id as never));
     const before = [...this.items.entries()].find(([k]) => order.indexOf(k as never) > order.indexOf(id as never));
     if (before) this.el.insertBefore(wrap, before[1].wrap);
-    else this.el.appendChild(wrap);
+    else this.el.insertBefore(wrap, this.locked.wrap);
     void after;
     this.items.set(id, { wrap, btn, ring });
     restartAnim(btn, 'pop-in');
@@ -67,6 +98,15 @@ export class CatastropheTray {
     let dragging = false;
     let down = false;
     btn.addEventListener('pointerenter', () => uiSound.hover());
+    const def = CATASTROPHES[id as keyof typeof CATASTROPHES];
+    attachExplain(btn, () => ({
+      key: `cat-${id}`,
+      icon: 'hand',
+      anim: 'drag',
+      ...(def ? { voice: `${def.name}!` } : {}),
+      onShow: () => this.cb.demo?.(id, true),
+      onHide: () => this.cb.demo?.(id, false),
+    }));
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
