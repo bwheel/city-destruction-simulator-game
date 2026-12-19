@@ -1,0 +1,115 @@
+// Every magic number lives here (SPEC Appendix A). Pure data: no three/rapier imports.
+
+export const PLAYER_LABEL = 'PLAYER 1';
+export const GAME_VERSION = '1.0.0';
+
+// §5.1 hit points
+export const HP_TINY = 5;
+export const HP_BASE_SMALL = 10;
+export const HP_CLASS_FACTOR = 4;
+
+// §4.3 weapons
+export const TIER_DAMAGE_FACTOR = 4;
+export const FAMILY_BASE_DAMAGE = { rocket: 10, laser: 8, rail: 15 } as const;
+export const MAX_ROCKETS_IN_FLIGHT = 12;
+export const ROCKET_FLIGHT_S = 0.35;
+export const LASER_BEAM_S = 0.08;
+export const BOLT_BEAM_S = 0.15;
+
+// §6.1 scoring
+export const LEVEL_MULTIPLIER_BASE = 2;
+export const COMBO_WINDOW_S = 1.5;
+/** [minimum chain length, multiplier] */
+export const COMBO_BRACKETS: ReadonlyArray<readonly [number, number]> = [
+  [1, 1],
+  [5, 2],
+  [10, 3],
+  [20, 5],
+];
+
+// §6.3 goals and stars
+export const LEVEL_GOALS = [800, 2500, 7000, 20000, 55000] as const;
+export const GOAL_MAX_FRACTION_OF_AVAILABLE = 0.6;
+export const STAR_FACTORS = [1.0, 1.5, 2.2] as const;
+
+// §2 level phases
+export const INTRO_S = 4;
+export const BONUS_TIME_S = 30;
+export const RESCUE_SKIP_AFTER_S = 3;
+export const RESCUE_MAX_S = 18;
+
+// §5.3 damage states
+export const CRACKED_THRESHOLD = 0.5;
+export const DEBRIS_CRUSH_MAX = 20;
+export const DEBRIS_CRUSH_POWER = 1;
+export const DEBRIS_CRUSH_FORCE_THRESHOLD = 900;
+export const DEBRIS_CRUSH_COOLDOWN_S = 0.4;
+export const WOBBLE_S = 0.25;
+
+// §11.6 debris lifecycle
+export const DEBRIS_SETTLE_S = 4;
+export const RUBBLE_LIFETIME_S = 20;
+export const GLASS_SHARD_LIFETIME_S = 2;
+export const DESPAWN_SHRINK_S = 0.3;
+export const DEBRIS_MAX_SPEED = 30;
+export const TOPPLE_MAX_S = 2.2;
+
+// §2, §9.2 hints
+export const HINT_IDLE_S = 10;
+export const CATASTROPHE_HINT_S = 25;
+export const SLOW_LEVEL_BOOST_S = 240;
+export const SLOW_LEVEL_RECHARGE_FACTOR = 2;
+export const MISMATCH_VOICE_REPEAT = 3;
+
+// §10 save
+export const AUTOSAVE_INTERVAL_S = 10;
+export const SAVE_DEBOUNCE_MS = 1000;
+
+// §11.6 performance
+export const PERF_DOWN_MS = 18;
+export const PERF_UP_MS = 12;
+export const PERF_DOWN_HOLD_S = 3;
+export const PERF_UP_HOLD_S = 15;
+export const DEFAULT_QUALITY = 'medium' as const;
+export const PHYSICS_DT = 1 / 60;
+export const PHYSICS_MAX_SUBSTEPS = 2;
+
+// §8.1 accessibility
+export const MAX_FLASH_HZ = 3;
+
+// §5.5 moving things
+export const CAR_SPEED = 6;
+export const CAR_GAP_M = 5;
+export const CAR_RESPAWN_S = 5;
+export const INTERSECTION_RADIUS = 3.6;
+export const LANE_OFFSET = 1.4;
+export const TRAIN_SPEED = 7;
+export const TRAIN_CAR_SPACING = 5.2;
+export const CROSSING_TRIGGER_M = 15;
+export const TRAIN_STOP_BEFORE_GAP_M = 4;
+export const TRAIN_HONK_EVERY_S = 4;
+export const TRAIN_RESPAWN_S = 15;
+export const TRAIN_MAX_RESPAWNS = 2;
+
+// §3 camera
+export const CAMERA_FOV = 45;
+export const CAMERA_PITCH_DEG = 55;
+export const CAMERA_YAW_DEG = 45;
+export const ZOOM_MIN = 0.4;
+export const ZOOM_MAX = 1.2;
+export const CAMERA_FOLLOW_FRACTION = 0.2;
+
+// §6.4 unlock presentation
+export const UNLOCK_SLOWMO_S = 1;
+export const UNLOCK_SLOWMO_SCALE = 0.25;
+
+// §9 UI
+export const HUD_HZ = 30;
+export const MAX_POINT_POPS = 20;
+
+// Catastrophe recharge: each level starts with every unlocked catastrophe charged (SPEC §4.4 note).
+export const CATASTROPHE_START_CHARGED = true;
+
+// Rescue
+/** siren light flashes per second (photosensitivity: ≤ 3 Hz) */
+export const SIREN_HZ = 2.5;
