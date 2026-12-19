@@ -22,6 +22,7 @@ import {
   INTRO_S,
   METER_TRAIL_BREAKS,
   PLAYER_LABEL,
+  RESCUE_OVERLAP_CHECK_M,
   RESCUE_SKIP_AFTER_S,
   SLOW_LEVEL_BOOST_S,
   SLOW_LEVEL_RECHARGE_FACTOR,
@@ -126,6 +127,8 @@ export class Game {
   private hintPulseT = 0;
   private slowmoT = 0;
   private rescueT = 0;
+  /** debug: most city cars seen overlapping the ground crew in one frame of this rescue (should stay 0) */
+  private rescueOverlap = 0;
   private hardWiggle: string | null = null;
   private tutorialArrow: CityObject | null = null;
   private newFamilyHint: Family | null = null;
@@ -157,7 +160,7 @@ export class Game {
     this.weapons = new WeaponSystem(this.rig.camera, this.physics, this.damage, this.fx, this.scene, this.bus);
     this.renderer.scene.add(this.rig.camera);
     this.weapons.addToScene((g) => this.renderer.scene.add(g));
-    this.traffic = new TrafficSystem(this.scene);
+    this.traffic = new TrafficSystem(this.scene, this.bus);
     this.trains = new TrainSystem(this.scene, this.damage, this.traffic, this.bus);
     const add = (o: Object3D): void => {
       this.renderer.scene.add(o);
@@ -568,6 +571,7 @@ export class Game {
     this.hovered = null;
     this.rig.home();
     this.rescueT = 0;
+    this.rescueOverlap = 0;
     const finale = lvl.levelId === 'robot-city';
     if (finale) this.music.play('finale');
     this.bus.emit('levelComplete', { levelId: lvl.levelId });
@@ -1066,6 +1070,13 @@ export class Game {
     if (st === 'rescue') {
       this.rescue.update(dt);
       this.rescueT += realDt;
+      if (this.flags.debug || this.flags.stress) {
+        let n = 0;
+        this.rescue.forEachGroundCrew((x, z) => {
+          n += this.traffic.carsNear(x, z, RESCUE_OVERLAP_CHECK_M);
+        });
+        this.rescueOverlap = Math.max(this.rescueOverlap, n);
+      }
       if (this.rescueT > RESCUE_SKIP_AFTER_S && this.rescue.running) this.hud.showSkip(true);
     }
     if (this.garageActors.length) {
@@ -1314,6 +1325,7 @@ export class Game {
       instances: this.renderer.batches.liveCount,
       objects: this.scene.objects.filter((o) => o.alive).length,
       cars: this.traffic.carCount,
+      rescueOverlap: this.rescueOverlap,
       score: this.level?.score ?? 0,
       lifetime: this.save.lifetimeScore,
       hover: this.hovered ? `${this.hovered.archetype} (${this.hovered.material})` : '-',
