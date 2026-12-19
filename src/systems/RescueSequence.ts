@@ -7,7 +7,7 @@ import { nearestOnRoads } from '../city/roadGraph';
 import type { EventBus } from '../core/events';
 import { clamp, easeOutCubic, lerp, rand } from '../core/math';
 import { RESCUE_VEHICLES, type RescueVehicleId } from '../data/rescue';
-import { RESCUE_MAX_S, SIREN_HZ } from '../data/tuning';
+import { RESCUE_MAX_S, RESCUE_SCALE, SIREN_HZ, YIELD_LEAD_S } from '../data/tuning';
 import type { DebrisSystem } from '../physics/DebrisSystem';
 import { Actor } from '../render/Actor';
 import type { Effects } from '../render/effects/Effects';
@@ -33,8 +33,6 @@ interface Smoke {
 }
 
 const DRIVE_IN_S = 3.5;
-/** toy rescue vehicles are drawn bigger than city traffic so they read from the default camera */
-const RESCUE_SCALE = 1.7;
 const REBUILD_START_S = 4;
 const REBUILD_S = 8.5;
 const LINEUP_S = REBUILD_START_S + REBUILD_S + 0.5;
@@ -71,6 +69,11 @@ export class RescueSequence {
     private readonly batches: BatchSet,
   ) {}
 
+  /** Ground crew positions (debug overlap check); flyers are skipped. */
+  forEachGroundCrew(fn: (x: number, z: number) => void): void {
+    for (const c of this.crew) if (!c.flies) fn(c.actor.pos.x, c.actor.pos.z);
+  }
+
   /** Line the crew up along the road nearest to the city centre. */
   start(layout: CityLayout, fleet: readonly string[], opts: { launchRocket: boolean; finale: boolean }): void {
     this.clear();
@@ -106,7 +109,7 @@ export class RescueSequence {
       const z = az + this.dirZ * off;
       // start far back along the same straight road
       const back = 70 + i * spacing;
-      const crew: Crew = { id: def.id, actor, x, z, sx: x - this.dirX * back, sz: z - this.dirZ * back, delay: i * 0.25, flies: !!def.flies };
+      const crew: Crew = { id: def.id, actor, x, z, sx: x - this.dirX * back, sz: z - this.dirZ * back, delay: YIELD_LEAD_S + i * 0.25, flies: !!def.flies };
       actor.pos.set(crew.sx, crew.flies ? 14 : 0, crew.sz);
       actor.rotY = Math.atan2(this.dirX, this.dirZ);
       actor.sync();

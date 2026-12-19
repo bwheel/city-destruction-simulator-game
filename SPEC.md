@@ -74,7 +74,7 @@ This document is the single source of truth for building version 1. A future Cla
 | **Smash** | 1.5–3.5 min | The player destroys stuff to fill the **Boom Meter** (top center). |
 | **Meter full!** | 1 s | Fanfare, a fireworks-style confetti burst, and the meter turns gold. |
 | **Bonus time** | 30 s (or tap 🏁) | Keep smashing for extra points. A shrinking golden ring shows the time left (no numbers). A big checkered-flag button lets the player end early. |
-| **Rescue and rebuild** | ~15–20 s (skippable after 3 s) | Sirens. Fire engine, police car and unlocked rescue vehicles drive in, spray water on smoke puffs, vacuum up rubble and rebuild every building block by block with rising "bloop" notes. Vehicles honk and line up. Confetti. |
+| **Rescue and rebuild** | ~15–20 s (skippable after 3 s) | Sirens, and cars pull over. Fire engine, police car and unlocked rescue vehicles drive in, spray water on smoke puffs, vacuum up rubble and rebuild every building block by block with rising "bloop" notes. Vehicles honk and line up. Confetti. |
 | **Results** | Player-paced | The score counts up, stars fill in (1–3) and reward cards flip over (new weapon, catastrophe, cosmetic or rescue vehicle). Big ▶ goes to the next level. |
 
 ### Across the game
@@ -290,7 +290,7 @@ The fire station, police station and all rescue vehicles are never targets. The 
 
 ### 5.5 Moving things
 
-- **Cars** follow lanes on a **road graph** (nodes at intersections, edges as lanes). They pick a random next edge at each intersection, keep a gap from the car ahead, and wait at intersections using a simple one-car-at-a-time reservation per intersection. They stop at level crossings while the barrier is down. A spawner keeps the car count near the level's target, up to the level cap, by sending replacements in from the city edge after 5 s.
+- **Cars** follow lanes on a **road graph** (nodes at intersections, edges as lanes). They pick a random next edge at each intersection, keep a gap from the car ahead, and wait at intersections using a simple one-car-at-a-time reservation per intersection. They stop at level crossings while the barrier is down. A spawner keeps the car count near the level's target, up to the level cap, by sending replacements in from the city edge after 5 s. When the rescue sirens start (`rescueStarted`), cars pull over to the curb and wait: each eases out to a curb distance worked out from its own width (`pullOverLat`, `logic/pullOver.ts`) and brakes to a stop, turning slightly toward the curb as it goes. A car already turning finishes the turn first. No new cars spawn until the next level loads. The crew starts its drive-in `YIELD_LEAD_S` (0.8 s) after the sirens, so the lane is clear. The crew is drawn at `RESCUE_SCALE` (1.5), and no ground rescue vehicle may be wider than `CREW_HALF_W` below car height (a unit test measures the models), so a parked car always clears it.
 - **Trains** run on a **closed-loop track spline**. Level crossings lower their barriers and ring a bell when a train is within 15 m. If the track ahead is broken (a bridge destroyed), the train brakes, stops 4 m before the gap and toots its horn every 4 s. A train *on* a bridge when it breaks becomes dynamic and tumbles (counted as destroyed). Destroyed trains respawn from a tunnel portal after 15 s, at most 2 times per level.
 - **Construction vehicles** (Level 3) shuttle along dirt-road loops: diggers swing their buckets, and dump trucks tip their beds at a dump spot.
 - All moving vehicles are **kinematic** physics bodies: they push debris aside but are never pushed themselves.
@@ -1003,7 +1003,7 @@ Code for every milestone was written in one pass on branch `v1-implementation` (
 
 **M8: Rescue and rebuild**
 - RescueSequence: vehicles drive in on roads, sirens and lights, water spray on smoke puffs, rubble vacuum, block-by-block rebuild with rising bloops, line-up and honk; skip button after 3 s; rescue fleet collectibles plus the Tow Truck reward for L1.
-- *Done when:* the sequence plays after every level in under 20 s, the city looks fully restored, and a skip at any moment leaves a clean state.
+- *Done when:* the sequence plays after every level in under 20 s, the city looks fully restored, a skip at any moment leaves a clean state, and no rescue vehicle overlaps a city car (the `?debug` overlay's `rescueOverlap` stays 0).
 
 **M9: Full audio and music**
 - The rest of the SFX list (§8.4); sequencer and the menu plus Train Town songs; music ducking; voice cues with jingle fallback; volume settings wired to the buses.
@@ -1139,6 +1139,9 @@ Extra themes (Airport, Snowy Town, Volcano Island, Moon Base, Harbor); Sandbox /
 | Constant | Value | Section |
 |---|---|---|
 | `HP_TINY` / `HP_BASE_SMALL` / `HP_CLASS_FACTOR` | 5 / 10 / 4 | 5.1 |
+| `RESCUE_SCALE` / `CREW_HALF_W` | 1.5 / 1.36 m | 2, 5.5 |
+| `PULL_OVER_GAP_M` / `CURB_LIMIT_M` | 0.15 m / 4.8 m | 5.5 |
+| `YIELD_EASE_RATE` / `YIELD_STEER_MAX` / `YIELD_LEAD_S` | 6 /s / 0.35 rad / 0.8 s | 5.5 |
 | `TIER_DAMAGE_FACTOR` | 4 | 4.3 |
 | `FAMILY_BASE_DAMAGE` | rocket 10, laser 8, rail 15 | 4.3 |
 | `LEVEL_MULTIPLIER_BASE` | 2 | 6.1 |

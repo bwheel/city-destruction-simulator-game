@@ -1,4 +1,5 @@
 // Cars on the road graph (§5.5): lanes, spacing, one-car-at-a-time intersections, crossings, respawns.
+// When the rescue sirens start (rescueStarted), cars pull over to the curb and wait until the next level loads.
 // Also site-loop vehicles (Construction Zone) and ambient part animations (radar spin, mixer drums).
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { CityLayout, PlacedObject } from '../city/CityGenerator';
@@ -8,6 +9,8 @@ import { otherEnd, type RoadGraph } from '../city/roadGraph';
 import { pointAt, wrapS, type TrackData } from '../city/trackGraph';
 import { CAR_GAP_M, CAR_RESPAWN_S, CAR_SPEED, INTERSECTION_RADIUS, LANE_OFFSET, VEHICLE_STAGE_SPEED } from '../data/tuning';
 import { damp } from '../core/math';
+import type { EventBus } from '../core/events';
+import { halfWidth, pullOverLat, pullOverStep } from '../logic/pullOver';
 
 interface CarState {
   kind: 'car';
@@ -27,6 +30,10 @@ interface CarState {
   reserved: number;
   bob: number;
   cur: number;
+  /** centre's distance from the road centre line (m): LANE_OFFSET in lane, latTarget when pulled over */
+  lat: number;
+  /** where this car parks for the rescue crew (pullOverLat of its half-width) */
+  latTarget: number;
 }
 
 interface SiteState {
@@ -59,12 +66,23 @@ export class TrafficSystem {
   private q = new Quaternion();
   private p = new Vector3();
   frozen = false;
+  /** rescue sirens are on: cars pull over and wait, no respawns (§5.5) */
+  yielding = false;
 
-  constructor(private readonly scene: CityScene) {}
+  constructor(
+    private readonly scene: CityScene,
+    bus: EventBus,
+  ) {
+    // lives as long as Game, so it never unsubscribes
+    bus.on('rescueStarted', () => {
+      this.yielding = true;
+    });
+  }
 
   load(layout: CityLayout): void {
     this.layout = layout;
     this.roads = layout.roads;
+    this.yielding = false;
     this.cars = [];
     this.site = [];
     this.ambient = [];
@@ -116,6 +134,8 @@ export class TrafficSystem {
       reserved: -1,
       bob: Math.random() * 6,
       cur: 0,
+      lat: LANE_OFFSET,
+      latTarget: pullOverLat(halfWidth(obj.parts.map((pi) => pi.part))),
     };
     if (!forward) st.d = (1 - t) * e.length;
     obj.mover = st;
@@ -123,14 +143,14 @@ export class TrafficSystem {
     this.scene.wake(obj);
   }
 
-  /** Lane point at distance d along edge (from → to). */
-  private lanePoint(from: number, to: number, d: number, out: Vector3): Vector3 {
+  /** Lane point at distance d along edge (from → to), lat metres right of the centre line. */
+  private lanePoint(from: number, to: number, d: number, out: Vector3, lat = LANE_OFFSET): Vector3 {
     const a = this.roads.nodes[from]!;
     const b = this.roads.nodes[to]!;
     const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     const dx = (b.x - a.x) / len;
     const dz = (b.z - a.z) / len;
-    return out.set(a.x + dx * d - dz * LANE_OFFSET, 0, a.z + dz * d + dx * LANE_OFFSET);
+    return out.set(a.x + dx * d - dz * lat, 0, a.z + dz * d + dx * lat);
   }
 
   private chooseNext(st: CarState): { edge: number; to: number } {
@@ -171,6 +191,7 @@ export class TrafficSystem {
     if (this.frozen) return;
     for (const obj of this.cars) if (obj.alive && !obj.lifted) this.updateCar(obj, dt);
     for (const obj of this.site) if (obj.alive && !obj.lifted) this.updateSite(obj, dt);
+    if (this.yielding) return; // no new cars while the rescue runs
     // respawns: keep the car count near the target
     const alive = this.cars.filter((c) => c.alive).length;
     const pending = this.respawnTimers.length;
@@ -195,7 +216,9 @@ export class TrafficSystem {
     const prevZ = obj.pos.z;
     // a damaged car limps (§5.3); cars behind keep their gap, so they slow down too
     let target = st.speed * stageSpeed(obj);
-    if (!st.turning) {
+    // rescue sirens: a car on a straight road pulls over where it is; one mid-turn finishes the turn first
+    const pullOver = this.yielding && !st.turning;
+    if (!st.turning && !pullOver) {
       if (this.blockedAhead(obj, st)) target = 0;
       // level crossing: stop before the barrier
       const cr = this.crossingDown.get(st.edge);
@@ -223,7 +246,9 @@ export class TrafficSystem {
         }
       }
     }
-    st.cur = damp(st.cur, target, 4, dt);
+    let steer = 0;
+    if (pullOver) steer = pullOverStep(st, dt);
+    else st.cur = damp(st.cur, target, 4, dt);
     const speed = st.cur;
     if (st.turning) {
       st.tt += (Math.max(speed, 1.5) * dt) / st.tlen;
@@ -252,12 +277,13 @@ export class TrafficSystem {
       st.d += speed * dt;
       const endD = st.len - (this.roads.nodes[st.to]!.deadEnd ? 1.5 : INTERSECTION_RADIUS);
       if (st.d > endD) st.d = endD;
-      this.lanePoint(st.from, st.to, st.d, this.p);
+      this.lanePoint(st.from, st.to, st.d, this.p, st.lat);
       obj.pos.x = this.p.x;
       obj.pos.z = this.p.z;
       const a = this.roads.nodes[st.from]!;
       const b = this.roads.nodes[st.to]!;
-      obj.rotY = Math.atan2(b.x - a.x, b.z - a.z);
+      // lanePoint pushes lat along (-dz, dx); turning toward that side lowers rotY
+      obj.rotY = Math.atan2(b.x - a.x, b.z - a.z) - steer;
     }
     st.bob += dt * 3;
     obj.pos.y = obj.def.hover ? 1.3 + Math.sin(st.bob) * 0.25 : 0;
@@ -302,6 +328,13 @@ export class TrafficSystem {
     st.tlen = Math.max(2, Math.hypot(cx - start.x, cz - start.z) + Math.hypot(end.x - cx, end.z - cz));
     st.tt = 0;
     st.turning = true;
+  }
+
+  /** Debug: how many live cars have their centre within r of (x, z). */
+  carsNear(x: number, z: number, r: number): number {
+    let n = 0;
+    for (const c of this.cars) if (c.alive && Math.hypot(c.pos.x - x, c.pos.z - z) < r) n++;
+    return n;
   }
 
   private updateSite(obj: CityObject, dt: number): void {

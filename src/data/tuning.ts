@@ -97,6 +97,24 @@ export const CAR_GAP_M = 5;
 export const CAR_RESPAWN_S = 5;
 export const INTERSECTION_RADIUS = 3.6;
 export const LANE_OFFSET = 1.4;
+/** toy rescue vehicles are drawn bigger than city traffic so they read from the default camera (§2).
+ *  Was 1.7; 1.5 leaves room for a pulled-over car beside the crew on a 6 m road (CREW_REACH_M). */
+export const RESCUE_SCALE = 1.5;
+/** widest half-width (m, unscaled) of any ground rescue vehicle below car height; checked against the models in pullOver.test.ts */
+export const CREW_HALF_W = 1.36;
+/** how far the crew reaches either side of the road centre line while driving in (m) */
+export const CREW_REACH_M = CREW_HALF_W * RESCUE_SCALE;
+/** rescue sirens: gap (m) between a pulled-over car and the crew */
+export const PULL_OVER_GAP_M = 0.15;
+/** a pulled-over car's outer edge stays within this distance of the centre line (m): road 3 m + 1.8 m up on the curb */
+export const CURB_LIMIT_M = 4.8;
+export const YIELD_EASE_RATE = 6;
+/** largest angle (rad) a car turns toward the curb while pulling over */
+export const YIELD_STEER_MAX = 0.35;
+/** head start (s) the cars get before the first rescue vehicle moves */
+export const YIELD_LEAD_S = 0.8;
+/** debug overlay: a city car whose centre is this close to a ground rescue vehicle's counts as overlapping */
+export const RESCUE_OVERLAP_CHECK_M = 2.5;
 export const TRAIN_SPEED = 7;
 export const TRAIN_CAR_SPACING = 5.2;
 export const CROSSING_TRIGGER_M = 15;
