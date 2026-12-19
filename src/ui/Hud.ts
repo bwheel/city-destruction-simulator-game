@@ -1,10 +1,12 @@
 // In-level HUD: score, combo, Boom Meter, weapons, catastrophe tray, camera buttons, pops and hints (§9.1).
-import { MAX_POINT_POPS } from '../data/tuning';
+import { MAX_POINT_POPS, METER_TRAIL_S } from '../data/tuning';
 import type { Family } from '../data/materials';
+import { nextUnlock } from '../logic/progression';
 import { BoomMeter } from './BoomMeter';
 import { CatastropheTray, type TrayCallbacks } from './CatastropheTray';
-import { button, fmt, h, ico, restartAnim } from './dom';
-import { icon } from './icons';
+import { attachExplain, button, fmt, h, ico, restartAnim } from './dom';
+import { icon, unlockIcon } from './icons';
+import { progressRing, type ProgressRing } from './ProgressRing';
 import { WeaponBar } from './WeaponBar';
 
 export interface HudCallbacks {
@@ -48,6 +50,11 @@ export class Hud {
   private hand: HTMLDivElement;
   private arrowTarget: { x: number; y: number; z: number } | null = null;
   private handPath: { from: () => DOMRect | null; to: () => { x: number; y: number } | null; t: number } | null = null;
+  /** "Next Toy" badge (§9.1): the next unlock's silhouette in a gift-coloured ring that fills with lifetime ★ */
+  private nextToy: HTMLDivElement;
+  private nextToyIcon: HTMLDivElement;
+  private nextToyRing: ProgressRing;
+  private nextToyId: string | null | undefined = undefined;
 
   constructor(private readonly cb: HudCallbacks, private readonly project: Projector) {
     const score = h('div', 'score');
@@ -55,15 +62,23 @@ export class Hud {
     this.scoreNum = h('div', 'num', '0');
     score.appendChild(this.scoreNum);
     this.el.appendChild(score);
+    this.nextToy = h('div', 'nexttoy');
+    this.nextToyRing = progressRing('ring', '#FF5DA2');
+    this.nextToy.appendChild(this.nextToyRing.el);
+    this.nextToyIcon = h('div', 'silhouette', icon('gift'));
+    this.nextToy.appendChild(this.nextToyIcon);
+    this.nextToy.appendChild(h('div', 'giftbadge', icon('gift')));
+    attachExplain(this.nextToy, () => (this.nextToyId ? { key: 'nexttoy', icon: 'gift', anim: 'bounce', voice: 'New toy soon!' } : null));
+    this.el.appendChild(this.nextToy);
     this.combo = h('div', 'combo', 'x2!');
     this.el.appendChild(this.combo);
     this.el.appendChild(this.meter.el);
-    this.pauseBtn = button('pause', () => cb.pause(), 'pause-btn round', 'pause');
+    this.pauseBtn = button('pause', () => cb.pause(), 'pause-btn round', 'pause', 'pause');
     this.el.appendChild(this.pauseBtn);
-    this.finishBtn = button('flag', () => cb.finish(), 'finish-btn', 'finish');
+    this.finishBtn = button('flag', () => cb.finish(), 'finish-btn', 'finish', 'finish');
     this.finishBtn.style.display = 'none';
     this.el.appendChild(this.finishBtn);
-    this.skipBtn = button('next', () => cb.skip(), 'skip-btn big green', 'skip');
+    this.skipBtn = button('next', () => cb.skip(), 'skip-btn big green', 'skip', 'skip');
     this.skipBtn.style.display = 'none';
     this.el.appendChild(this.skipBtn);
 
@@ -73,12 +88,12 @@ export class Hud {
     this.el.appendChild(this.tray.el);
 
     this.cameraEl = h('div', 'camera');
-    this.cameraEl.appendChild(button('rotL', () => cb.rotate(-1), '', 'rotate left'));
-    this.cameraEl.appendChild(button('rotR', () => cb.rotate(1), '', 'rotate right'));
+    this.cameraEl.appendChild(button('rotL', () => cb.rotate(-1), '', 'rotate left', 'rotL'));
+    this.cameraEl.appendChild(button('rotR', () => cb.rotate(1), '', 'rotate right', 'rotR'));
     this.cameraEl.appendChild(h('div'));
-    this.cameraEl.appendChild(button('plus', () => cb.zoom(1), '', 'zoom in'));
-    this.cameraEl.appendChild(button('minus', () => cb.zoom(-1), '', 'zoom out'));
-    this.cameraEl.appendChild(button('home', () => cb.home(), 'yellow', 'reset view'));
+    this.cameraEl.appendChild(button('plus', () => cb.zoom(1), '', 'zoom in', 'zoomIn'));
+    this.cameraEl.appendChild(button('minus', () => cb.zoom(-1), '', 'zoom out', 'zoomOut'));
+    this.cameraEl.appendChild(button('home', () => cb.home(), 'yellow', 'reset view', 'home'));
     this.el.appendChild(this.cameraEl);
 
     for (let i = 0; i < MAX_POINT_POPS; i++) {
@@ -117,7 +132,60 @@ export class Hud {
 
   /** Hide everything but the score (first moments of the Level 1 tutorial). */
   minimal(v: boolean): void {
-    for (const el of [this.meter.el, this.weapons.el, this.tray.el, this.cameraEl]) el.style.visibility = v ? 'hidden' : '';
+    for (const el of [this.meter.el, this.weapons.el, this.tray.el, this.cameraEl, this.nextToy]) el.style.visibility = v ? 'hidden' : '';
+  }
+
+  /**
+   * Next Toy badge: show the next unlock as a silhouette; the ring fills toward its lifetime threshold.
+   * When the next unlock changes (one was reached), the old one pops into colour first, then the badge moves on.
+   */
+  setNextToy(lifetime: number): void {
+    const n = nextUnlock(lifetime);
+    const id = n?.def.id ?? null;
+    if (id !== this.nextToyId) {
+      const first = this.nextToyId === undefined;
+      const prev = this.nextToyId;
+      this.nextToyId = id;
+      const show = (): void => {
+        this.nextToy.classList.remove('got');
+        this.nextToy.style.display = id ? '' : 'none';
+        if (id) this.nextToyIcon.innerHTML = icon(unlockIcon(id));
+        this.nextToyRing.set(n?.fraction ?? 0);
+        if (!first) restartAnim(this.nextToy, 'pop-in');
+      };
+      if (!first && prev) {
+        // reached: fill the ring, the silhouette pops into colour, then move on
+        this.nextToyRing.set(1);
+        restartAnim(this.nextToy, 'got');
+        setTimeout(show, 1200);
+      } else show();
+      return;
+    }
+    if (n && !this.nextToy.classList.contains('got')) this.nextToyRing.set(n.fraction);
+  }
+
+  /** A sparkle that flies from a break into the Boom Meter: "smashing fills this". */
+  meterTrail(x: number, y: number, z: number): void {
+    const s = this.project(x, y, z);
+    if (!s.visible) return;
+    const to = this.meter.rect();
+    const el = h('div', 'trail', icon('sparkle'));
+    el.style.left = `${s.x}px`;
+    el.style.top = `${s.y}px`;
+    this.el.appendChild(el);
+    const tx = to.left + to.width * 0.5 - s.x;
+    const ty = to.top + to.height * 0.5 - s.y;
+    el.animate(
+      [
+        { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${tx * 0.5}px), calc(-50% + ${ty * 0.5 - 60}px)) scale(1.2)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(0.5)`, opacity: 0.2 },
+      ],
+      { duration: METER_TRAIL_S * 1000, easing: 'ease-in' },
+    ).onfinish = () => {
+      el.remove();
+      this.meter.gulp();
+    };
   }
 
   setScore(score: number, instant = false): void {
@@ -234,6 +302,6 @@ export class Hud {
     this.pointArrowAt(null);
     this.ghostHand(null, null);
     this.combo.classList.remove('show');
-    this.el.querySelectorAll('.bubble, .banner').forEach((e) => e.remove());
+    this.el.querySelectorAll('.bubble, .banner, .trail').forEach((e) => e.remove());
   }
 }

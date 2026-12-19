@@ -61,4 +61,7 @@ export interface LevelSummary {
   rescueReward: string | null;
   nextLevel: LevelId | null;
   finale: boolean;
+  /** lifetime ★ before and after this level (results: Next Toy ring, §9.3) */
+  lifetimeBefore: number;
+  lifetimeAfter: number;
 }

@@ -74,7 +74,7 @@ This document is the single source of truth for building version 1. A future Cla
 | **Smash** | 1.5–3.5 min | The player destroys stuff to fill the **Boom Meter** (top center). |
 | **Meter full!** | 1 s | Fanfare, a fireworks-style confetti burst, and the meter turns gold. |
 | **Bonus time** | 30 s (or tap 🏁) | Keep smashing for extra points. A shrinking golden ring shows the time left (no numbers). A big checkered-flag button lets the player end early. |
-| **Rescue and rebuild** | ~15–20 s (skippable after 3 s) | Sirens. Fire engine, police car and unlocked rescue vehicles drive in, spray water on smoke puffs, vacuum up rubble and rebuild every building block by block with rising "bloop" notes. Vehicles honk and line up. Confetti. |
+| **Rescue and rebuild** | ~15–20 s (skippable after 3 s) | Sirens, and cars pull over. Fire engine, police car and unlocked rescue vehicles drive in, spray water on smoke puffs, vacuum up rubble and rebuild every building block by block with rising "bloop" notes. Vehicles honk and line up. Confetti. |
 | **Results** | Player-paced | The score counts up, stars fill in (1–3) and reward cards flip over (new weapon, catastrophe, cosmetic or rescue vehicle). Big ▶ goes to the next level. |
 
 ### Across the game
@@ -290,7 +290,7 @@ The fire station, police station and all rescue vehicles are never targets. The 
 
 ### 5.5 Moving things
 
-- **Cars** follow lanes on a **road graph** (nodes at intersections, edges as lanes). They pick a random next edge at each intersection, keep a gap from the car ahead, and wait at intersections using a simple one-car-at-a-time reservation per intersection. They stop at level crossings while the barrier is down. A spawner keeps the car count near the level's target, up to the level cap, by sending replacements in from the city edge after 5 s.
+- **Cars** follow lanes on a **road graph** (nodes at intersections, edges as lanes). They pick a random next edge at each intersection, keep a gap from the car ahead, and wait at intersections using a simple one-car-at-a-time reservation per intersection. They stop at level crossings while the barrier is down. A spawner keeps the car count near the level's target, up to the level cap, by sending replacements in from the city edge after 5 s. When the rescue sirens start (`rescueStarted`), cars pull over to the curb and wait: each eases out to a curb distance worked out from its own width (`pullOverLat`, `logic/pullOver.ts`) and brakes to a stop, turning slightly toward the curb as it goes. A car already turning finishes the turn first. No new cars spawn until the next level loads. The crew starts its drive-in `YIELD_LEAD_S` (0.8 s) after the sirens, so the lane is clear. The crew is drawn at `RESCUE_SCALE` (1.5), and no ground rescue vehicle may be wider than `CREW_HALF_W` below car height (a unit test measures the models), so a parked car always clears it.
 - **Trains** run on a **closed-loop track spline**. Level crossings lower their barriers and ring a bell when a train is within 15 m. If the track ahead is broken (a bridge destroyed), the train brakes, stops 4 m before the gap and toots its horn every 4 s. A train *on* a bridge when it breaks becomes dynamic and tumbles (counted as destroyed). Destroyed trains respawn from a tunnel portal after 15 s, at most 2 times per level.
 - **Construction vehicles** (Level 3) shuttle along dirt-road loops: diggers swing their buckets, and dump trucks tip their beds at a dump spot.
 - All moving vehicles are **kinematic** physics bodies: they push debris aside but are never pushed themselves.
@@ -510,7 +510,9 @@ Mix rules: limit simultaneous instances per sound (e.g. at most 6 pops); slightl
 
 ### 8.6 Voice cues
 
-Short phrases use the browser's built-in `speechSynthesis` (no assets, no network). Each is **always paired with a jingle**, so nothing breaks if no voice is installed. The full list (at most 15, all ≤ 3 words): "Boom time!", "Click here!", "Wow!", "Try blue!", "Try orange!", "Try silver!", "Later!", "New zapper!", "New bolt!", "New rocket!", "Drag it!", "Super!", "Here they come!", "Good as new!", "You did it!". There is a voice on/off toggle in Settings, and the voice uses a slightly raised pitch (1.2) and a slower rate (0.9).
+Short phrases use the browser's built-in `speechSynthesis` (no assets, no network). Each is **always paired with a jingle**, so nothing breaks if no voice is installed. The core list (all ≤ 3 words): "Boom time!", "Click here!", "Wow!", "Try blue!", "Try orange!", "Try silver!", "Later!", "New zapper!", "New bolt!", "New rocket!", "Drag it!", "Super!", "Here they come!", "Good as new!", "You did it!".
+
+**Hover explain lines** (§9.1, each plays at most once per session; data in `src/data/uiExplain.ts`): "Spin!", "Zoom in!", "Zoom out!", "Go home!", "Pause!", "All done!", "Skip!", "Play!", "Pick a city!", "Your toys!", "Rescue team!", "Keep going!", "Again!", "Next city!", "Go back!", "Fill it up!", "New toy soon!", "Keep smashing!" (locked weapons and catastrophes), "Finish first!" (locked islands), plus each weapon's and catastrophe's name ("Ray Zapper!", "UFO Grabber!"). When no voice is available, the picture bubble alone explains the button. There is a voice on/off toggle in Settings, and the voice uses a slightly raised pitch (1.2) and a slower rate (0.9).
 
 **On the target laptop (Pop!_OS):** Firefox speaks through `speech-dispatcher`, which may have no voices installed, or only the robotic `espeak-ng` voice. The voice setting defaults to **on only if `speechSynthesis.getVoices()` returns at least one voice**; otherwise the game stays jingle-only. Optional parent setup for a voice: `sudo apt install speech-dispatcher espeak-ng`. A robot-sounding voice fits this game fine.
 
@@ -520,12 +522,14 @@ Short phrases use the browser's built-in `speechSynthesis` (no assets, no networ
 
 All UI is an **HTML/CSS overlay** above the canvas (crisp, easy to lay out and easy to test). Icons are **inline SVGs generated in code** (`ui/icons.ts`). The font is a system font stack (`"Nunito", "Comfortaa", ui-rounded, "Fira Sans", "Ubuntu", system-ui, sans-serif`, weight 800), with no web-font download. Rounded fonts are usually not installed on Pop!_OS, so the UI must look good in the plain fallback. Text is mostly digits anyway. The minimum button size is **88×88 px** (weapon buttons 112 px). Every button has a hover bounce plus a click sound.
 
+**"What does this do?"** Every HUD and menu button explains itself on hover, with no reading: after hovering for 0.4 s (`HOVER_EXPLAIN_DELAY_S`) a small round **picture bubble** pops out of it with a looping animation of what it does (⟲ ⟳ a tiny city spins, ➕ ➖ it grows or shrinks, 🏠 the view swoops back, ⏸ the city freezes, 🏁 the flag waves), and a short **voice line** plays once per session (`HOVER_VOICE_ONCE`, §8.6). Weapon buttons show the material block they beat popping apart and say the weapon's name; catastrophe buttons start the ghost hand dragging them onto the city and say the catastrophe's name. Locked weapons, the locked catastrophe and locked islands say "Keep smashing!" or "Finish first!". The button → picture/voice mapping is pure data in `src/data/uiExplain.ts`.
+
 ### 9.1 HUD layout
 
 ```
 ┌───────────────────────────────────────────────────────────────┐
-│ ★ 12,340   x3!        [=====BOOM METER======🏁]          ⏸   │
-│                                                               │
+│ ★ 12,340              [=====BOOM METER======🏁]          ⏸   │
+│ (🎁) x3!                    ⇧ (level start)                   │
 │                                                               │
 │                         (3D city)                             │
 │                                                               │
@@ -535,10 +539,11 @@ All UI is an **HTML/CSS overlay** above the canvas (crisp, easy to lay out and e
 └───────────────────────────────────────────────────────────────┘
 ```
 
-- **Score:** a star icon plus a big rolling number, top left. The combo bubble bounces next to it.
-- **Boom Meter:** a thick, rounded bar that fills with a moving rainbow stripe and ends in a checkered flag. On reaching the goal, the flag waves, the bar turns gold and a **golden shrinking ring** (bonus time) appears around the flag.
-- **Weapon buttons:** 3 big round buttons in unlock order: 🔫 heat ray (orange ring, wood block swatch), ⚡ bolt (blue ring, glass pane swatch), 🚀 rocket (silver ring, bolted metal plate swatch). The selected button is raised and glowing. Locked families show a gray silhouette with a padlock, to build anticipation. Tier pips (1–3 dots) appear on the button.
-- **Catastrophe tray:** square buttons with a circular **charge ring**. When ready they wiggle every 5 s and glow. Locked ones are hidden until their first unlock.
+- **Score:** a star icon plus a big rolling number, top left. This is the *level* score.
+- **Next Toy badge** (how to level up, under the score): the **next unlock** (weapon, catastrophe or cosmetic) as a dark silhouette inside a **gift-pink ring** with a little 🎁, never ★, so it never looks like the Boom Meter. The ring fills as the *lifetime* score approaches that unlock's threshold (counted from the previous unlock, `nextUnlock()` in `logic/progression.ts`). When it fills, the silhouette pops into colour, the unlock banner plays, and the badge moves on to the next unlock. No target number is shown; the ring is enough. The combo bubble bounces to its right.
+- **Boom Meter** (finish this level): a thick, rounded bar that fills with a moving rainbow stripe and ends in a checkered flag. At the start of **every** level, once the intro swoop ends, the flag waves and an arrow bounces up at it for a few seconds ("fill this to finish"). For the first 5 breaks of each level (`METER_TRAIL_BREAKS`) a sparkle flies from the break into the meter, and the bar does a little gulp. On reaching the goal, the flag waves, the bar turns gold and a **golden shrinking ring** (bonus time) appears around the flag.
+- **Weapon buttons:** 3 big round buttons in unlock order: 🔫 heat ray (orange ring, wood block swatch), ⚡ bolt (blue ring, glass pane swatch), 🚀 rocket (silver ring, bolted metal plate swatch), each with a small checker swatch for basic toys. The selected button is raised and glowing. Locked families show a gray silhouette with a padlock, to build anticipation; the padlock sits in a **progress ring** that fills toward that weapon's unlock. **Power stars** (1–3 small stars) sit on top of the button and hop when a new tier lands.
+- **Catastrophe tray:** square buttons with a circular **charge ring**. When ready they wiggle every 5 s and glow. Of the locked ones, only the **next** one shows, as a dark silhouette with a padlock and a progress ring; the rest stay a surprise.
 - **Cursor:** a custom crosshair in the weapon's color that changes state over objects (✅ / 🔄 + correct weapon icon / 🔒 / 🛡), as in §2.
 - **Hover highlight:** the targeted object's instance color brightens 15% with a slow shimmer.
 
@@ -558,10 +563,10 @@ All UI is an **HTML/CSS overlay** above the canvas (crisp, easy to lay out and e
 | Screen | Contents (icons first) |
 |---|---|
 | **Title / Main menu** | Animated toy city in the background (a slow orbit, a train going round). A giant ▶ **Play** button (goes to the Level Map with the next level highlighted). Smaller buttons: 🗺 Level Map, 🧸 Toy Box, 🚒 Garage, ⚙ Settings. The title logo is made of 3D toy letters, with a **"PLAYER 1"** badge under it. |
-| **Level Map** | 5 island tiles with each theme's icon (🚂 🦕 🏗 🚀 🤖), best stars and a 🔒 on locked levels. Click an island to play. |
+| **Level Map** | 5 island tiles with each theme's icon (🚂 🦕 🏗 🚀 🤖), best stars and a 🔒 on locked levels. A locked island has a dotted arrow from the island before it and a waving checkered flag: "finish that one first". Click an island to play. |
 | **Pause** | ▶ resume, 🔁 restart level, 🗺 map, ⚙ settings |
 | **Unlock celebration** | A full-screen card: drumroll, the item spinning on a pedestal in its color, sparkles, fanfare and a voice line. One big 👍 button. Several unlocks queue up one after another. |
-| **Results** | Score count-up, 3 stars filling with "ding"s, a 👑 for a new best, reward cards that flip over one by one (tap to flip faster), and big ▶ next, 🔁 replay and 🏠 home buttons. |
+| **Results** | Score count-up, 3 stars filling with "ding"s, a 👑 for a new best, the **Next Toy ring** filling with the points just earned (when it crosses a threshold it bursts, then starts on the next unlock; `unlockSteps()`), reward cards that flip over one by one (tap to flip faster), and big ▶ next, 🔁 replay and 🏠 home buttons. Each rescue vehicle card has its own icon (tow truck, helicopter, crane truck, space rover, helper bot). A tier-up card shows the weapon growing with its new power stars. |
 | **Toy Box** | 3 rows (🚂 train paint, 🎯 cursor, ✨ weapon skins). Tap a tile to equip it (the equipped one gets a big check). Locked tiles are silhouettes with a padlock. |
 | **Garage** | Rescue vehicles on a turntable. Tap one to hear its horn or siren and see its lights flash. |
 | **Settings** | Speaker icon sliders: 🔊 master, 🎵 music, 💥 effects; 🗣 voice on/off; 📳 screen shake on/off; quality: 🐢 low / 🐇 medium / 🚀 high / 🅰 auto. A **"Grown-ups"** button (small, lower corner) opens the parent gate. |
@@ -956,7 +961,7 @@ Code for every milestone was written in one pass on branch `v1-implementation` (
 - [ ] M9 Full audio and music — code done; needs a listening pass (levels, clipping, voice on Pop!_OS)
 - [ ] M10 Levels 2–3 content — code done; needs the 2–4 minute timing playtest
 - [ ] M11 Levels 4–5 content and Catastrophes II — code done; needs a full L1→finale run without `?debug`
-- [ ] M12 Onboarding and hints — code done; needs the §14.3 kid playtest
+- [ ] M12 Onboarding and hints — code done, plus the UI clarity pass (2026-12-19, `plans/ui-clarity-buttons-and-leveling.md`: hover explain, Next Toy badge, padlock rings, meter goal cue, results ring); needs the §14.3 kid playtest
 - [ ] M13 Cosmetics, Garage, Settings and parent gate — code done (the Garage "turntable" is the owned vehicles circling on the menu city)
 - [ ] M14 Basic toys and damage stages — code done (2026-12-19, `plans/any-weapon-objects-and-destruction-stages.md`); needs the level-length playtest and the §14.3 "which ones can the orange zapper break?" check
 - [ ] M15 Polish, performance pass, v1.0 release — not started (needs playtests on the family laptop)
@@ -998,7 +1003,7 @@ Code for every milestone was written in one pass on branch `v1-implementation` (
 
 **M8: Rescue and rebuild**
 - RescueSequence: vehicles drive in on roads, sirens and lights, water spray on smoke puffs, rubble vacuum, block-by-block rebuild with rising bloops, line-up and honk; skip button after 3 s; rescue fleet collectibles plus the Tow Truck reward for L1.
-- *Done when:* the sequence plays after every level in under 20 s, the city looks fully restored, and a skip at any moment leaves a clean state.
+- *Done when:* the sequence plays after every level in under 20 s, the city looks fully restored, a skip at any moment leaves a clean state, and no rescue vehicle overlaps a city car (the `?debug` overlay's `rescueOverlap` stays 0).
 
 **M9: Full audio and music**
 - The rest of the SFX list (§8.4); sequencer and the menu plus Train Town songs; music ducking; voice cues with jingle fallback; volume settings wired to the buses.
@@ -1134,6 +1139,9 @@ Extra themes (Airport, Snowy Town, Volcano Island, Moon Base, Harbor); Sandbox /
 | Constant | Value | Section |
 |---|---|---|
 | `HP_TINY` / `HP_BASE_SMALL` / `HP_CLASS_FACTOR` | 5 / 10 / 4 | 5.1 |
+| `RESCUE_SCALE` / `CREW_HALF_W` | 1.5 / 1.36 m | 2, 5.5 |
+| `PULL_OVER_GAP_M` / `CURB_LIMIT_M` | 0.15 m / 4.8 m | 5.5 |
+| `YIELD_EASE_RATE` / `YIELD_STEER_MAX` / `YIELD_LEAD_S` | 6 /s / 0.35 rad / 0.8 s | 5.5 |
 | `TIER_DAMAGE_FACTOR` | 4 | 4.3 |
 | `FAMILY_BASE_DAMAGE` | rocket 10, laser 8, rail 15 | 4.3 |
 | `LEVEL_MULTIPLIER_BASE` | 2 | 6.1 |
@@ -1157,6 +1165,9 @@ Extra themes (Airport, Snowy Town, Volcano Island, Moon Base, Harbor); Sandbox /
 | `AUTOSAVE_INTERVAL_S` | 10 | 10 |
 | `PERF_DOWN_MS` / `PERF_UP_MS` | 18 / 12 | 11.6 |
 | `MAX_FLASH_HZ` | 3 | 8.1 |
+| `HOVER_EXPLAIN_DELAY_S` / `HOVER_VOICE_ONCE` | 0.4 / true | 9 |
+| `METER_TRAIL_BREAKS` / `METER_TRAIL_S` / `METER_GOAL_CUE_S` | 5 / 0.7 / 2.4 | 9.1 |
+| `RESULTS_RING_STEP_S` | 0.9 | 9.3 |
 | `PLAYER_LABEL` | `'PLAYER 1'` | 1, 9.3 |
 | `DEFAULT_QUALITY` (auto start) | medium | 11.6 |
 

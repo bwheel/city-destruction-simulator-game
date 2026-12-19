@@ -11,6 +11,9 @@ import {
   weaponFor,
   deriveUnlocked,
   guaranteedScoreAtStart,
+  nextUnlock,
+  progressTo,
+  unlockSteps,
   unlocksAt,
   unlocksBetween,
   type LevelProgress,
@@ -44,6 +47,39 @@ describe('unlock table', () => {
     expect(unlocksAt(800).some((u) => u.id === 'rail1')).toBe(true);
     expect(unlocksAt(3300).some((u) => u.id === 'rocket1')).toBe(true);
     expect(unlocksAt(30300).some((u) => u.id === 'cat_robot')).toBe(true);
+  });
+});
+
+describe('next toy tracker (§9.1)', () => {
+  it('names the next unlock and the fraction from the previous threshold', () => {
+    const a = nextUnlock(0);
+    expect(a?.def.id).toBe('paint_blue');
+    expect(a?.fraction).toBe(0);
+    expect(nextUnlock(150)?.fraction).toBeCloseTo(0.5);
+    const b = nextUnlock(300); // inclusive: paint_blue is already owned
+    expect(b?.def.id).toBe('rail1');
+    expect(b?.from).toBe(300);
+    expect(b?.fraction).toBe(0);
+    expect(nextUnlock(550)?.fraction).toBeCloseTo(0.5);
+  });
+  it('returns null once everything is unlocked', () => {
+    expect(nextUnlock(UNLOCKS[UNLOCKS.length - 1]!.at)).toBeNull();
+    expect(nextUnlock(10_000_000)).toBeNull();
+  });
+  it('progressTo is clamped and treats free items as done', () => {
+    expect(progressTo(3000, 1500)).toBeCloseTo(0.5);
+    expect(progressTo(3000, 9000)).toBe(1);
+    expect(progressTo(0, 0)).toBe(1);
+  });
+  it('unlockSteps fills, bursts and moves on for each crossed threshold', () => {
+    expect(unlockSteps(0, 150)).toEqual([{ id: 'paint_blue', from: 0, to: 0.5, reached: false }]);
+    const s = unlockSteps(150, 550);
+    expect(s.map((x) => [x.id, x.reached])).toEqual([['paint_blue', true], ['rail1', false]]);
+    expect(s[0]!.from).toBeCloseTo(0.5);
+    expect(s[1]!.from).toBe(0);
+    expect(s[1]!.to).toBeCloseTo(0.5);
+    expect(unlockSteps(500, 500)).toHaveLength(1);
+    expect(unlockSteps(10_000_000, 10_000_001)).toEqual([]);
   });
 });
 

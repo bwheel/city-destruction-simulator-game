@@ -17,6 +17,56 @@ export function unlocksBetween(prev: number, next: number): UnlockDef[] {
   return UNLOCKS.filter((u) => u.at > prev && u.at <= next);
 }
 
+/** The next unlock at this lifetime score, and how far along the way to it we are (0–1, from the previous threshold). */
+export function nextUnlock(lifetime: number): { def: UnlockDef; fraction: number; from: number } | null {
+  let from = 0;
+  for (const u of UNLOCKS) {
+    if (u.at > lifetime) {
+      const span = Math.max(1, u.at - from);
+      return { def: u, from, fraction: Math.max(0, Math.min(1, (lifetime - from) / span)) };
+    }
+    from = u.at;
+  }
+  return null;
+}
+
+/** How close a lifetime score is to one threshold (0–1), for padlock rings on locked items. */
+export function progressTo(at: number, lifetime: number): number {
+  if (at <= 0) return 1;
+  return Math.max(0, Math.min(1, lifetime / at));
+}
+
+export interface UnlockStep {
+  /** the unlock this segment of the ring heads toward */
+  id: string;
+  from: number;
+  to: number;
+  /** the ring filled: this unlock was reached */
+  reached: boolean;
+}
+
+/**
+ * Results screen (§9.3): the Next Toy ring animation from `before` to `after` points, as one segment per unlock.
+ * Each crossed threshold fills the ring to 1 and bursts; the last segment stops part-way to the next unlock.
+ */
+export function unlockSteps(before: number, after: number): UnlockStep[] {
+  const steps: UnlockStep[] = [];
+  let cur = before;
+  for (let guard = 0; guard < UNLOCKS.length + 1; guard++) {
+    const n = nextUnlock(cur);
+    if (!n) break;
+    if (n.def.at <= after) {
+      steps.push({ id: n.def.id, from: n.fraction, to: 1, reached: true });
+      cur = n.def.at;
+    } else {
+      const end = nextUnlock(after);
+      steps.push({ id: n.def.id, from: n.fraction, to: end ? end.fraction : 1, reached: false });
+      break;
+    }
+  }
+  return steps;
+}
+
 /** Derived unlocks (§10): recompute from score, then union with what was stored. Never removes anything. */
 export function deriveUnlocked(score: number, stored: readonly string[]): string[] {
   const set = new Set(stored);
