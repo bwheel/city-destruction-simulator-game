@@ -13,13 +13,16 @@ import { Loop } from '../core/loop';
 import { CATASTROPHES, type CatastropheId } from '../data/catastrophes';
 import { TRAIN_PAINT_COLORS, type CosmeticSlot } from '../data/cosmetics';
 import { levelDef, LEVEL_IDS, type LevelId } from '../data/levels';
-import { FAMILY_BEATS, FAMILY_ORDER, FAMILY_VOICE, type Family } from '../data/materials';
+import { FAMILY_BEATS, FAMILY_ORDER, FAMILY_VOICE, familyBeating, type Family } from '../data/materials';
 import { rescueRewardFor } from '../data/rescue';
 import {
   AUTOSAVE_INTERVAL_S,
   BONUS_TIME_S,
   CATASTROPHE_START_CHARGED,
+  INTRO_S,
+  METER_TRAIL_BREAKS,
   PLAYER_LABEL,
+  RESCUE_OVERLAP_CHECK_M,
   RESCUE_SKIP_AFTER_S,
   SLOW_LEVEL_BOOST_S,
   SLOW_LEVEL_RECHARGE_FACTOR,
@@ -29,7 +32,9 @@ import {
 import { WEAPONS, type WeaponId } from '../data/weapons';
 import { cursorStateFor, type CursorState } from '../logic/damage';
 import { decideHint, pickHintTarget, type HintCandidate } from '../logic/hints';
-import { bestWeapon, completeLevel, unlockedCatastrophes, unlocksBetween } from '../logic/progression';
+import { bestWeapon, completeLevel, progressTo, unlockedCatastrophes, unlocksBetween } from '../logic/progression';
+import { CATASTROPHE_LIST } from '../data/catastrophes';
+import type { WeaponBarState } from '../ui/WeaponBar';
 import { comboMultiplier, starsFor } from '../logic/scoring';
 import { DebrisSystem } from '../physics/DebrisSystem';
 import { PhysicsWorld, type Rapier } from '../physics/PhysicsWorld';
@@ -122,6 +127,8 @@ export class Game {
   private hintPulseT = 0;
   private slowmoT = 0;
   private rescueT = 0;
+  /** debug: most city cars seen overlapping the ground crew in one frame of this rescue (should stay 0) */
+  private rescueOverlap = 0;
   private hardWiggle: string | null = null;
   private tutorialArrow: CityObject | null = null;
   private newFamilyHint: Family | null = null;
@@ -153,7 +160,7 @@ export class Game {
     this.weapons = new WeaponSystem(this.rig.camera, this.physics, this.damage, this.fx, this.scene, this.bus);
     this.renderer.scene.add(this.rig.camera);
     this.weapons.addToScene((g) => this.renderer.scene.add(g));
-    this.traffic = new TrafficSystem(this.scene);
+    this.traffic = new TrafficSystem(this.scene, this.bus);
     this.trains = new TrainSystem(this.scene, this.damage, this.traffic, this.bus);
     const add = (o: Object3D): void => {
       this.renderer.scene.add(o);
@@ -180,6 +187,7 @@ export class Game {
           move: (x, y) => this.setPointer(x, y),
           drop: (x, y, onTray) => this.dropPlacing(x, y, onTray),
           toggleArm: (id) => this.toggleArm(id as CatastropheId),
+          demo: (id, on) => this.catastropheDemo(id, on),
         },
       },
       (x, y, z) => this.project(x, y, z),
@@ -190,6 +198,7 @@ export class Game {
     this.cursor.show(false);
     uiSound.click = () => this.sfx.uiClick();
     uiSound.hover = () => this.sfx.uiHover();
+    uiSound.say = (t) => this.voice.say(t);
 
     wireAudio(this.bus, this.audio, this.sfx, this.voice);
     this.wireGameEvents();
@@ -465,6 +474,8 @@ export class Game {
     this.hud.setScore(0, true);
     this.hud.setMode('intro');
     this.hud.tray.setUnlocked(unlockedCatastrophes(unlocked).map((c) => c.id));
+    this.lifetimeAtStart = this.save.lifetimeScore;
+    this.refreshProgress();
     this.hud.meter.bonus(null);
     this.canvas.classList.add('no-cursor');
     this.cursor.show(true);
@@ -488,6 +499,11 @@ export class Game {
       }
     } else this.hud.minimal(false);
     if (this.flags.stress) this.stressT = 0;
+    // every level: once the intro fly-in ends, the Boom Meter's flag waves and an arrow points at it
+    const started = this.level;
+    setTimeout(() => {
+      if (this.level === started && this.state === 'playing' && this.save.tutorial.firstBreak) this.hud.meter.goalCue();
+    }, INTRO_S * 1000);
   }
 
   private restartLevel(): void {
@@ -555,6 +571,7 @@ export class Game {
     this.hovered = null;
     this.rig.home();
     this.rescueT = 0;
+    this.rescueOverlap = 0;
     const finale = lvl.levelId === 'robot-city';
     if (finale) this.music.play('finale');
     this.bus.emit('levelComplete', { levelId: lvl.levelId });
@@ -586,6 +603,8 @@ export class Game {
       rescueReward,
       nextLevel: done.nextLevel,
       finale: lvl.levelId === 'robot-city',
+      lifetimeBefore: this.lifetimeAtStart,
+      lifetimeAfter: this.save.lifetimeScore,
     };
     const next = (): void => this.showResults(summary);
     if (summary.finale) {
@@ -652,13 +671,52 @@ export class Game {
     this.weapons.setGunVisible(this.state === 'playing' || this.state === 'bonus' || this.state === 'boot');
   }
 
-  private tiers(): Record<Family, number> {
+  /** weapon bar state, refreshed when unlocks or the lifetime score change (not every frame) */
+  private readonly barState: WeaponBarState = {
+    selected: 'laser',
+    tiers: { laser: 0, rail: 0, rocket: 0 },
+    names: { laser: null, rail: null, rocket: null },
+    lockProgress: { laser: 0, rail: 0, rocket: 0 },
+  };
+  /** lifetime score when the current level started (results: Next Toy ring progress) */
+  private lifetimeAtStart = 0;
+  private demoing: string | null = null;
+
+  /**
+   * "How do I get new stuff?" (§9.1): the Next Toy badge, the padlock rings on locked weapons and the next locked
+   * catastrophe silhouette all follow the lifetime score.
+   */
+  private refreshProgress(): void {
     const unlocked = this.unlockedSet;
-    return {
-      laser: bestWeapon('laser', unlocked)?.tier ?? 0,
-      rail: bestWeapon('rail', unlocked)?.tier ?? 0,
-      rocket: bestWeapon('rocket', unlocked)?.tier ?? 0,
-    };
+    const life = this.save.lifetimeScore;
+    for (const f of FAMILY_ORDER) {
+      const w = bestWeapon(f, unlocked);
+      this.barState.tiers[f] = w?.tier ?? 0;
+      this.barState.names[f] = w?.name ?? null;
+      const first = Object.values(WEAPONS).find((x) => x.family === f && x.tier === 1);
+      this.barState.lockProgress[f] = w ? 1 : progressTo(first?.unlockAt ?? 0, life);
+    }
+    this.hud.setNextToy(life);
+    const nextCat = CATASTROPHE_LIST.find((c) => !unlocked.has(c.id)) ?? null;
+    this.hud.tray.setNextLocked(nextCat?.id ?? null, nextCat ? progressTo(nextCat.unlockAt, life) : 0);
+  }
+
+  /** Hovering a catastrophe button: the ghost hand shows dragging it onto the city (unless a demo already runs). */
+  private catastropheDemo(id: string, on: boolean): void {
+    if (on) {
+      if (this.dragDemo || this.placing) return;
+      this.demoing = id;
+      this.hud.ghostHand(
+        () => this.hud.tray.rect(id),
+        () => {
+          const p = this.project(this.rig.target.x, 0, this.rig.target.z);
+          return { x: p.x, y: p.y };
+        },
+      );
+    } else if (this.demoing === id) {
+      this.demoing = null;
+      if (!this.dragDemo) this.hud.ghostHand(null, null);
+    }
   }
 
   private selectFamily(f: Family): void {
@@ -752,6 +810,10 @@ export class Game {
 
   private wireGameEvents(): void {
     const bus = this.bus;
+    // a damage stage: a small "+" pop as a reward beat (no meter credit, §5.3)
+    bus.on('objectStage', (e) => {
+      if (this.level && (this.state === 'playing' || this.state === 'bonus')) this.hud.pop(e.at.x, e.at.y + 1, e.at.z, '+'.repeat(Math.min(3, e.stage)));
+    });
     bus.on('objectBroken', (e) => {
       const lvl = this.level;
       if (!lvl || e.points <= 0) return;
@@ -763,6 +825,8 @@ export class Game {
       this.save.lifetimeScore += e.points;
       this.bus.emit('scoreChanged', { score: lvl.score, lifetime: this.save.lifetimeScore });
       this.checkUnlocks(prev, this.save.lifetimeScore);
+      this.refreshProgress();
+      if (lvl.breaks <= METER_TRAIL_BREAKS && e.meter > 0) this.hud.meterTrail(e.at.x, e.at.y, e.at.z);
       // tutorial beats
       const tut = this.save.tutorial;
       if (!tut.firstBreak) {
@@ -772,7 +836,10 @@ export class Game {
         this.hud.pointArrowAt(null);
         this.hud.ghostHand(null, null);
         this.tutorialArrow = null;
-        setTimeout(() => this.hud.minimal(false), 900);
+        setTimeout(() => {
+          this.hud.minimal(false);
+          this.hud.meter.goalCue();
+        }, 900);
         this.store.save();
       } else if (!tut.meterExplained && lvl.breaks >= 3) {
         tut.meterExplained = true;
@@ -1003,6 +1070,13 @@ export class Game {
     if (st === 'rescue') {
       this.rescue.update(dt);
       this.rescueT += realDt;
+      if (this.flags.debug || this.flags.stress) {
+        let n = 0;
+        this.rescue.forEachGroundCrew((x, z) => {
+          n += this.traffic.carsNear(x, z, RESCUE_OVERLAP_CHECK_M);
+        });
+        this.rescueOverlap = Math.max(this.rescueOverlap, n);
+      }
       if (this.rescueT > RESCUE_SKIP_AFTER_S && this.rescue.running) this.hud.showSkip(true);
     }
     if (this.garageActors.length) {
@@ -1025,7 +1099,8 @@ export class Game {
     // 11. HUD
     if (lvl && (active || st === 'rescue')) {
       this.hud.meter.set(lvl.meterFraction, lvl.meterFull);
-      this.hud.weapons.update(lvl.selectedFamily, this.tiers());
+      this.barState.selected = lvl.selectedFamily;
+      this.hud.weapons.update(this.barState);
       this.hud.tray.update(realDt, lvl.catastropheCharge, this.placing, this.catastrophes.active, this.hardWiggle);
       this.hud.update(realDt);
     }
@@ -1060,7 +1135,7 @@ export class Game {
     if (this.placing) state = 'placing';
     else if (obj && w) {
       state = cursorStateFor(lvl.selectedFamily, w.power, obj);
-      if (state === 'swap') correct = FAMILY_ORDER.find((f) => FAMILY_BEATS[f] === obj.material) ?? null;
+      if (state === 'swap') correct = familyBeating(obj.material);
       // first hover over a padlock / wrong weapon: a little hint
       if (state === 'locked' && !this.firstLockHover && !this.save.tutorial.firstLock) {
         this.firstLockHover = true;
@@ -1103,10 +1178,11 @@ export class Game {
     const t = this.rig.target;
     for (const o of this.scene.objects) {
       if (!o.targetable || o.moving || o.material === 'scenery' || o.material === 'protected') continue;
-      if (preferBig && (o.material !== 'wood' || o.size === 'tiny' || o.size === 'small')) continue;
+      // L1 tutorial arrow: a basic toy or wooden thing, medium or bigger
+      if (preferBig && ((o.material !== 'wood' && o.material !== 'basic') || o.size === 'tiny' || o.size === 'small')) continue;
       cands.push({ id: o.id, material: o.material, minPower: o.minPower, broken: !o.alive, dist2: (o.pos.x - t.x) ** 2 + (o.pos.z - t.z) ** 2, maxHp: o.maxHp });
     }
-    const pick = pickHintTarget(cands, this.unlockedSet, preferBig);
+    const pick = pickHintTarget(cands, this.unlockedSet, preferBig, this.level?.selectedFamily);
     return pick ? (this.scene.objects[pick.id] ?? null) : null;
   }
 
@@ -1168,7 +1244,8 @@ export class Game {
       const t = this.hintTarget(false);
       if (t) {
         this.hud.pointArrowAt({ x: t.pos.x, y: t.height + 1, z: t.pos.z });
-        const fam = FAMILY_ORDER.find((f) => FAMILY_BEATS[f] === t.material);
+        // basic toys break with any weapon: no button to pulse
+        const fam = familyBeating(t.material);
         this.hintPulseT -= 0.5;
         if (fam && this.hintPulseT <= 0) {
           this.hintPulseT = 2;
@@ -1188,7 +1265,7 @@ export class Game {
     const alive = this.scene.objects.filter((o) => o.targetable && o.material !== 'scenery' && o.material !== 'protected');
     const o = alive[Math.floor(Math.random() * alive.length)];
     if (!o) return;
-    const fam = FAMILY_ORDER.find((f) => FAMILY_BEATS[f] === o.material) ?? 'laser';
+    const fam = familyBeating(o.material) ?? this.level.selectedFamily;
     if (fam !== this.level.selectedFamily) this.selectFamily(fam);
     const c = o.center(this.v).project(this.rig.camera);
     this.ndcX = c.x;
@@ -1248,8 +1325,11 @@ export class Game {
       instances: this.renderer.batches.liveCount,
       objects: this.scene.objects.filter((o) => o.alive).length,
       cars: this.traffic.carCount,
+      rescueOverlap: this.rescueOverlap,
       score: this.level?.score ?? 0,
       lifetime: this.save.lifetimeScore,
+      hover: this.hovered ? `${this.hovered.archetype} (${this.hovered.material})` : '-',
+      hoverHp: this.hovered ? `hp ${Math.ceil(this.hovered.hp)}/${this.hovered.maxHp} stage ${this.hovered.stage}/${this.hovered.stages}` : '-',
       renderer: this.renderer.rendererString,
     };
   }

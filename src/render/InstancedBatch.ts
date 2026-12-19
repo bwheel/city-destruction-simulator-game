@@ -104,11 +104,11 @@ export class InstancedBatch {
 }
 
 const CAPACITY: Record<Shape, Record<Kind, number>> = {
-  box: { wood: 9000, metal: 7000, plain: 12000, glass: 5000, glow: 2000 },
-  cyl: { wood: 2500, metal: 2500, plain: 3500, glass: 1200, glow: 400 },
-  sphere: { wood: 2500, metal: 800, plain: 3000, glass: 1200, glow: 1200 },
-  wedge: { wood: 800, metal: 400, plain: 2000, glass: 600, glow: 100 },
-  cone: { wood: 1500, metal: 800, plain: 1500, glass: 400, glow: 100 },
+  box: { wood: 9000, metal: 7000, plain: 12000, glass: 5000, glow: 2000, basic: 7000 },
+  cyl: { wood: 2500, metal: 2500, plain: 3500, glass: 1200, glow: 400, basic: 1500 },
+  sphere: { wood: 2500, metal: 800, plain: 3000, glass: 1200, glow: 1200, basic: 600 },
+  wedge: { wood: 800, metal: 400, plain: 2000, glass: 600, glow: 100, basic: 600 },
+  cone: { wood: 1500, metal: 800, plain: 1500, glass: 400, glow: 100, basic: 800 },
 };
 
 /** All batches, created lazily the first time a (shape, kind) is used. */

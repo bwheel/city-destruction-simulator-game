@@ -2,14 +2,16 @@
 import { COSMETICS, type CosmeticSlot } from '../../data/cosmetics';
 import { LEVELS, type LevelId } from '../../data/levels';
 import { RESCUE_VEHICLES } from '../../data/rescue';
-import { GAME_VERSION, PLAYER_LABEL } from '../../data/tuning';
+import { GAME_VERSION, PLAYER_LABEL, RESULTS_RING_STEP_S } from '../../data/tuning';
 import { unlockDef } from '../../data/unlocks';
-import { CATASTROPHES } from '../../data/catastrophes';
 import { WEAPONS, type WeaponId } from '../../data/weapons';
 import type { LevelSummary } from '../../game/LevelRuntime';
 import type { SaveDataV1 } from '../../save/schema';
-import { button, fmt, h, ico, restartAnim, uiSound } from '../dom';
-import { CATASTROPHE_ICON, FAMILY_ICON, LEVEL_ICON, icon } from '../icons';
+import { LOCKED_ISLAND_VOICE } from '../../data/uiExplain';
+import { unlockSteps } from '../../logic/progression';
+import { attachExplain, button, fmt, h, ico, restartAnim, uiSound } from '../dom';
+import { progressRing } from '../ProgressRing';
+import { LEVEL_ICON, icon, unlockIcon } from '../icons';
 
 export interface ScreenHost {
   root: HTMLElement;
@@ -48,13 +50,13 @@ export function mainMenu(host: ScreenHost, cb: { play(): void; map(): void; toyb
   }
   s.appendChild(logo);
   s.appendChild(h('div', 'badge-p1', PLAYER_LABEL));
-  const play = button('play', cb.play, 'huge green round', 'play');
+  const play = button('play', cb.play, 'huge green round', 'play', 'play');
   s.appendChild(play);
   const row = h('div', 'row');
-  row.appendChild(button('map', cb.map, 'big yellow', 'level map'));
-  row.appendChild(button('toybox', cb.toybox, 'big pink', 'toy box'));
-  row.appendChild(button('garage', cb.garage, 'big red', 'garage'));
-  row.appendChild(button('gear', cb.settings, 'big blue', 'settings'));
+  row.appendChild(button('map', cb.map, 'big yellow', 'level map', 'map'));
+  row.appendChild(button('toybox', cb.toybox, 'big pink', 'toy box', 'toybox'));
+  row.appendChild(button('garage', cb.garage, 'big red', 'garage', 'garage'));
+  row.appendChild(button('gear', cb.settings, 'big blue', 'settings', 'settings'));
   s.appendChild(row);
   return s;
 }
@@ -66,14 +68,22 @@ export function levelMap(host: ScreenHost, highlight: LevelId, cb: { pick(id: Le
   const train = h('div', 'trainicon', icon('train'));
   islands.appendChild(train);
   const els: HTMLDivElement[] = [];
-  for (const l of LEVELS) {
+  for (const [li, l] of LEVELS.entries()) {
     const prog = host.save.levels[l.id];
     const isl = h('div', `island ${prog.unlocked ? '' : 'locked'} ${l.id === highlight ? 'current' : ''}`);
     isl.appendChild(ico(LEVEL_ICON[l.icon] ?? 'star'));
     const stars = h('div', 'stars');
     for (let i = 1; i <= 3; i++) stars.appendChild(ico(prog.stars >= i ? 'star' : 'starEmpty', ''));
     isl.appendChild(stars);
-    if (!prog.unlocked) isl.appendChild(ico('lock', 'lockb'));
+    if (!prog.unlocked) {
+      isl.appendChild(ico('lock', 'lockb'));
+      // "finish that one first": a dotted arrow from the previous island and a checkered flag (§9.3)
+      if (li > 0) {
+        isl.appendChild(h('div', 'from-prev'));
+        isl.appendChild(ico('flag', 'needflag'));
+      }
+      attachExplain(isl, () => ({ key: 'locked-island', icon: 'flag', anim: 'wave', voice: LOCKED_ISLAND_VOICE }));
+    }
     isl.addEventListener('pointerenter', () => {
       uiSound.hover();
       moveTrain(isl);
@@ -94,7 +104,7 @@ export function levelMap(host: ScreenHost, highlight: LevelId, cb: { pick(id: Le
     train.style.left = `${el.offsetLeft + el.offsetWidth / 2 - 32}px`;
   };
   s.appendChild(islands);
-  s.appendChild(button('home', cb.back, 'big yellow', 'home'));
+  s.appendChild(button('home', cb.back, 'big yellow', 'home', 'back'));
   requestAnimationFrame(() => {
     const cur = els[LEVELS.findIndex((l) => l.id === highlight)] ?? els[0];
     if (cur) moveTrain(cur);
@@ -105,27 +115,14 @@ export function levelMap(host: ScreenHost, highlight: LevelId, cb: { pick(id: Le
 export function pauseMenu(host: ScreenHost, cb: { resume(): void; restart(): void; map(): void; settings(): void }): HTMLDivElement {
   const s = screen(host, 'dim');
   const p = h('div', 'panel col');
-  p.appendChild(button('play', cb.resume, 'huge green round', 'resume'));
+  p.appendChild(button('play', cb.resume, 'huge green round', 'resume', 'resume'));
   const row = h('div', 'row');
-  row.appendChild(button('restart', cb.restart, 'big yellow', 'restart'));
-  row.appendChild(button('map', cb.map, 'big blue', 'map'));
-  row.appendChild(button('gear', cb.settings, 'big pink', 'settings'));
+  row.appendChild(button('restart', cb.restart, 'big yellow', 'restart', 'restart'));
+  row.appendChild(button('map', cb.map, 'big blue', 'map', 'map'));
+  row.appendChild(button('gear', cb.settings, 'big pink', 'settings', 'settings'));
   p.appendChild(row);
   s.appendChild(p);
   return s;
-}
-
-function rewardIcon(id: string): string {
-  if (id in WEAPONS) return FAMILY_ICON[WEAPONS[id as WeaponId].family] ?? 'star';
-  if (id in CATASTROPHES) return CATASTROPHE_ICON[id] ?? 'star';
-  if (id.startsWith('paint')) return 'paint';
-  if (id === 'cursor_hook') return 'hook';
-  if (id === 'cursor_ufo') return 'ufo';
-  if (id === 'cursor_claw') return 'claw';
-  if (id === 'skin_dino_rockets') return 'dino';
-  if (id === 'skin_star_zapper') return 'sparkle';
-  if (RESCUE_VEHICLES.some((v) => v.id === id)) return 'fireTruck';
-  return 'star';
 }
 
 export function results(host: ScreenHost, sum: LevelSummary, cb: { next(): void; replay(): void; home(): void }): HTMLDivElement {
@@ -147,7 +144,20 @@ export function results(host: ScreenHost, sum: LevelSummary, cb: { next(): void;
   p.appendChild(stars);
   const crown = h('div', 'crownb', icon('crown'));
   crown.style.display = 'none';
-  p.appendChild(crown);
+  // the crown (new best) and the Next Toy ring share one row so the panel stays short
+  const mid = h('div', 'row mid');
+  mid.appendChild(crown);
+  p.appendChild(mid);
+  // Next Toy ring (§9.3): fills with the points just earned; bursts into the unlock when it crosses a threshold
+  const steps = unlockSteps(sum.lifetimeBefore, sum.lifetimeAfter);
+  const toy = h('div', 'nexttoy big');
+  const toyRing = progressRing('ring', '#FF5DA2');
+  const toyIcon = h('div', 'silhouette', icon(unlockIcon(steps[0]?.id ?? 'gift')));
+  toy.appendChild(toyRing.el);
+  toy.appendChild(toyIcon);
+  toy.appendChild(h('div', 'giftbadge', icon('gift')));
+  toyRing.set(steps[0]?.from ?? 1);
+  if (steps.length) mid.appendChild(toy);
   const rewards = [...sum.unlocks];
   if (sum.rescueReward) rewards.push(sum.rescueReward);
   const cards = h('div', 'cards');
@@ -155,7 +165,16 @@ export function results(host: ScreenHost, sum: LevelSummary, cb: { next(): void;
   for (const r of rewards.slice(0, 8)) {
     const c = h('div', 'card');
     c.appendChild(h('div', 'back'));
-    c.appendChild(h('div', 'front', icon(rewardIcon(r))));
+    const front = h('div', 'front', icon(unlockIcon(r)));
+    // tier-up: the weapon grows and gains a power star ("your weapon got stronger")
+    const w = WEAPONS[r as WeaponId];
+    if (w && w.tier > 1) {
+      front.classList.add('tierup');
+      const pips = h('div', 'pips');
+      pips.innerHTML = Array.from({ length: w.tier }, () => `<i>${icon('star')}</i>`).join('');
+      front.appendChild(pips);
+    }
+    c.appendChild(front);
     c.addEventListener('click', () => {
       if (!c.classList.contains('flipped')) {
         c.classList.add('flipped');
@@ -168,11 +187,11 @@ export function results(host: ScreenHost, sum: LevelSummary, cb: { next(): void;
   if (rewards.length) p.appendChild(cards);
   const row = h('div', 'row');
   if (sum.nextLevel) {
-    const next = button('next', cb.next, 'big green', 'next');
+    const next = button('next', cb.next, 'big green', 'next', 'next');
     row.appendChild(next);
   }
-  row.appendChild(button('restart', cb.replay, 'big yellow', 'replay'));
-  row.appendChild(button('home', cb.home, 'big blue', 'home'));
+  row.appendChild(button('restart', cb.replay, 'big yellow', 'replay', 'restart'));
+  row.appendChild(button('home', cb.home, 'big blue', 'home', 'back'));
   p.appendChild(row);
   s.appendChild(p);
 
@@ -201,7 +220,31 @@ export function results(host: ScreenHost, sum: LevelSummary, cb: { next(): void;
         }, after);
       }
       cardEls.forEach((c, i) => setTimeout(() => c.click(), after + 500 + i * 650));
+      setTimeout(() => playRing(0), after + 200);
     }
+  };
+  const playRing = (i: number): void => {
+    const st = steps[i];
+    if (!st || !s.isConnected) return;
+    toyIcon.innerHTML = icon(unlockIcon(st.id));
+    toy.classList.remove('got');
+    const t0 = performance.now();
+    const dur = RESULTS_RING_STEP_S * 1000 * Math.max(0.3, st.to - st.from);
+    const anim = (): void => {
+      if (!s.isConnected) return;
+      const k = Math.min(1, (performance.now() - t0) / dur);
+      toyRing.set(st.from + (st.to - st.from) * k);
+      if (k < 1) requestAnimationFrame(anim);
+      else if (st.reached) {
+        restartAnim(toy, 'got');
+        host.sfx.jingle('small');
+        setTimeout(() => {
+          toyRing.set(0);
+          playRing(i + 1);
+        }, 1100);
+      }
+    };
+    requestAnimationFrame(anim);
   };
   requestAnimationFrame(tick);
   return s;
@@ -213,7 +256,7 @@ export function unlockCard(host: ScreenHost, id: string, done: () => void): HTML
   const p = h('div', 'panel col');
   const ped = h('div', 'pedestal');
   ped.style.position = 'relative';
-  ped.appendChild(h('div', 'item', icon(rewardIcon(id))));
+  ped.appendChild(h('div', 'item', icon(unlockIcon(id))));
   for (let i = 0; i < 6; i++) {
     const sp = h('div', 'sp', icon('sparkle'));
     const a = (i / 6) * Math.PI * 2;
@@ -305,7 +348,7 @@ export function garage(host: ScreenHost, cb: { tap(id: string): void; back(): vo
   const row = h('div', 'row');
   for (const v of RESCUE_VEHICLES) {
     const owned = host.save.rescueFleet.includes(v.id);
-    const t = h('div', `tile ${owned ? '' : 'locked'}`, icon(v.id === 'helicopter' ? 'ufo' : v.id === 'helper-bot' ? 'robot' : v.id === 'space-rover' ? 'rocket' : v.id === 'crane-truck' ? 'crane' : v.id === 'police-car' ? 'shield' : 'fireTruck'));
+    const t = h('div', `tile ${owned ? '' : 'locked'}`, icon(unlockIcon(v.id)));
     if (!owned) t.appendChild(ico('lock', 'lk'));
     t.addEventListener('click', () => {
       if (!owned) {

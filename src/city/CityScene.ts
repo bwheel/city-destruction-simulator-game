@@ -1,6 +1,7 @@
 // Builds a CityLayout into instanced parts + physics bodies, and keeps object visuals in sync.
 import { Box3, Color, Matrix4, Quaternion, Vector3 } from 'three';
-import { archetype, hpForSize } from '../data/archetypes';
+import { archetype, hpFor, stagesFor } from '../data/archetypes';
+import { assignStages } from '../logic/stages';
 import { composeLocal, TMP } from '../core/math';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { BatchSet, Slot } from '../render/InstancedBatch';
@@ -48,17 +49,20 @@ export class CityScene {
   spawn(placed: PlacedObject, reuse?: CityObject): CityObject {
     const def = archetype(placed.archetype);
     const built = build(placed.archetype, placed.seed, placed.opts);
-    const parts: PartInst[] = built.parts.map((part) => ({
+    const stages = stagesFor(def);
+    const partStages = assignStages(built.parts, stages);
+    const parts: PartInst[] = built.parts.map((part, i) => ({
       part,
       local: composeLocal(new Matrix4(), part.p, part.s, part.r),
       slot: null,
       base: new Color().setHex(part.color),
       detached: false,
+      stage: partStages[i] ?? 0,
     }));
     const colliders = built.colliders.length ? built.colliders : aabbCollider(built.parts);
-    const maxHp = hpForSize(def.size);
+    const maxHp = hpFor(def);
     const id = reuse ? reuse.id : this.objects.length;
-    const obj = new CityObject(id, def, placed, parts, colliders, maxHp);
+    const obj = new CityObject(id, def, placed, parts, colliders, maxHp, stages);
     obj.pos.set(placed.x, placed.y, placed.z);
     obj.rotY = placed.rotY;
     obj.moving = def.moves !== 'none';

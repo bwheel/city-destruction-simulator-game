@@ -4,8 +4,8 @@ import { hex, PALETTE } from '../../render/palette';
 
 /** Unit shapes. box: 1×1×1. cyl: diameter 1, height 1 (Y axis). sphere: diameter 1. wedge: gable prism, ridge along Z. cone: diameter 1, height 1. */
 export type Shape = 'box' | 'cyl' | 'sphere' | 'wedge' | 'cone';
-/** Render batch kinds: patterned materials, plain paint, see-through glass, glowing lights. */
-export type Kind = 'wood' | 'glass' | 'metal' | 'plain' | 'glow';
+/** Render batch kinds: patterned materials, plain paint, see-through glass, glowing lights, checkered toy blocks. */
+export type Kind = 'wood' | 'glass' | 'metal' | 'plain' | 'glow' | 'basic';
 
 export type V3 = [number, number, number];
 
@@ -25,6 +25,8 @@ export interface Part {
   noCollide?: boolean;
   /** animation handle (e.g. 'arm', 'drum', 'rotor', 'spin', 'legL') */
   tag?: string;
+  /** hand-tuned damage stage this part pops off at (§5.3); 0 = stays for the break */
+  stage?: number;
 }
 
 export interface ColliderBox {
@@ -44,6 +46,7 @@ export interface PartOpts {
   paint?: boolean;
   noCollide?: boolean;
   tag?: string;
+  stage?: number;
 }
 
 export class Kit {
@@ -57,6 +60,7 @@ export class Kit {
     if (o.paint) part.paint = true;
     if (o.noCollide) part.noCollide = true;
     if (o.tag) part.tag = o.tag;
+    if (o.stage !== undefined) part.stage = o.stage;
     this.parts.push(part);
     return part;
   }
@@ -94,6 +98,9 @@ export class Kit {
   accent(): string {
     return this.rng.pick(PALETTE.accents);
   }
+  toy(): string {
+    return this.rng.pick(PALETTE.basic);
+  }
   done(): Built {
     return { parts: this.parts, colliders: this.colliders };
   }
@@ -123,6 +130,32 @@ export function applyPaint(parts: Part[], colors: readonly string[]): void {
   for (const p of parts) {
     if (p.paint) {
       p.color = hex(colors[i % colors.length]!);
+      i++;
+    }
+  }
+}
+
+const GLASS_COLORS = new Set<number>(PALETTE.glass.map(hex));
+const BODY_COLORS = new Set<number>([...PALETTE.metal, ...PALETTE.wood].map(hex));
+
+/**
+ * Basic toys (§4.1): repaint a built archetype as glossy checkered toy blocks.
+ * wood/metal parts, solid glass parts and plain parts in wood/metal colours become the 'basic' kind in seeded
+ * primary colours; decorative glass panes become plain light-yellow windows, so a basic toy never shows a glass cue.
+ */
+export function repaintBasic(parts: Part[], rng: Rng): void {
+  const main = rng.int(0, PALETTE.basic.length - 1);
+  let i = 0;
+  for (const p of parts) {
+    const window = p.noCollide && (p.kind === 'glass' || (p.kind === 'plain' && GLASS_COLORS.has(p.color)));
+    if (window) {
+      p.kind = 'plain';
+      p.color = hex(PALETTE.toyWindow);
+    } else if (p.kind === 'wood' || p.kind === 'metal' || p.kind === 'glass' || (p.kind === 'plain' && BODY_COLORS.has(p.color))) {
+      p.kind = 'basic';
+      // two-tone: the body keeps one colour, every other part takes the next one along
+      const k = i % 3 === 0 ? main : (main + 1 + (i % 2)) % PALETTE.basic.length;
+      p.color = hex(PALETTE.basic[k]!);
       i++;
     }
   }

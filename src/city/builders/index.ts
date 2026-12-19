@@ -1,8 +1,9 @@
 // Builder registry: archetype id → Part[].
+import { ARCHETYPES } from '../../data/archetypes';
 import { Rng } from '../../core/rng';
 import * as actors from './actors';
 import * as buildings from './buildings';
-import { applyPaint, Kit, type Builder, type BuildOpts, type Built } from './kit';
+import { applyPaint, Kit, repaintBasic, type Builder, type BuildOpts, type Built } from './kit';
 import * as landmarks from './landmarks';
 import * as small from './small';
 import * as vehicles from './vehicles';
@@ -22,17 +23,24 @@ const REGISTRY: Record<string, Builder> = {
   ...actors.RESCUE_BUILDERS,
 };
 
+/** Basic repaints borrow another archetype's builder. */
+function resolve(id: string): { fn: Builder | undefined; repaint: boolean } {
+  const from = ARCHETYPES[id]?.basicFrom;
+  return from ? { fn: REGISTRY[from], repaint: true } : { fn: REGISTRY[id], repaint: false };
+}
+
 export function hasBuilder(id: string): boolean {
-  return typeof REGISTRY[id] === 'function';
+  return typeof resolve(id).fn === 'function';
 }
 
 /** Build an archetype's parts. `seed` makes variants deterministic. */
 export function build(id: string, seed: number, opts: BuildOpts = {}): Built {
-  const fn = REGISTRY[id];
+  const { fn, repaint } = resolve(id);
   if (typeof fn !== 'function') throw new Error(`No builder for ${id}`);
   const kit = new Kit(new Rng(seed));
   fn(kit, opts);
   const built = kit.done();
-  if (opts.paint) applyPaint(built.parts, opts.paint);
+  if (repaint) repaintBasic(built.parts, kit.rng);
+  else if (opts.paint) applyPaint(built.parts, opts.paint);
   return built;
 }

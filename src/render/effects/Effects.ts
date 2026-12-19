@@ -251,6 +251,17 @@ export class Effects {
     this.puffs.add(x, y + 0.2, z, rand(-0.3, 0.3), 1.4, rand(-0.3, 0.3), 0.5, 0.25, 0.7, '#FFFFFF', 0, 2);
   }
 
+  /** Stage 3 "barely standing": three yellow stars circling the top (cartoon dizzy stars). */
+  dizzyStars(x: number, y: number, z: number, r: number, t: number): void {
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4 + (i * Math.PI * 2) / 3;
+      const cx = Math.cos(a);
+      const sz = Math.sin(a);
+      // tangential velocity so each star drifts along the circle while it lives
+      this.sparkles.add(x + cx * r, y + Math.sin(a * 2) * 0.15, z + sz * r, -sz * r * 4, 0.2, cx * r * 4, 0.45, 0.45, 0.2, PALETTE.bolts, 0, 0, 6);
+    }
+  }
+
   water(x: number, y: number, z: number, tx: number, ty: number, tz: number): void {
     const dx = tx - x;
     const dz = tz - z;

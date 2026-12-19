@@ -105,6 +105,20 @@ export function metalTexture(): CanvasTexture {
   });
 }
 
+/** Basic toys: a two-tone checker with a glossy corner highlight (colour comes from the instance). */
+export function checkerTexture(): CanvasTexture {
+  return canvas(64, (g, s) => {
+    const n = 4;
+    const c = s / n;
+    g.fillStyle = 'rgba(30, 30, 60, 0.28)';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if ((x + y) % 2) g.fillRect(x * c, y * c, c, c);
+    g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    g.beginPath();
+    g.ellipse(s * 0.2, s * 0.16, 7, 3.5, -0.5, 0, Math.PI * 2);
+    g.fill();
+  });
+}
+
 /** Unit gable prism: base 1 wide (X), 1 tall (Y), 1 long (Z), ridge along Z at the top. */
 function wedgeGeometry(): BufferGeometry {
   const g = new BufferGeometry();
@@ -157,6 +171,7 @@ export function kindMaterials(): Record<Kind, Material> {
     wood: new MeshToonMaterial({ color: 0xffffff, gradientMap, map: woodTexture() }),
     metal: new MeshToonMaterial({ color: 0xffffff, gradientMap, map: metalTexture() }),
     plain: new MeshToonMaterial({ color: 0xffffff, gradientMap }),
+    basic: new MeshToonMaterial({ color: 0xffffff, gradientMap, map: checkerTexture() }),
     glass: new MeshToonMaterial({ color: 0xffffff, gradientMap, map: glassTexture(), transparent: true, opacity: PALETTE.glassOpacity, depthWrite: false }),
     glow: new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
   };
@@ -164,4 +179,4 @@ export function kindMaterials(): Record<Kind, Material> {
 }
 
 /** Order batches render in: opaque first, glow, then glass. */
-export const KIND_ORDER: Record<Kind, number> = { wood: 0, metal: 0, plain: 0, glow: 1, glass: 2 };
+export const KIND_ORDER: Record<Kind, number> = { wood: 0, metal: 0, plain: 0, basic: 0, glow: 1, glass: 2 };

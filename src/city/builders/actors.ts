@@ -178,16 +178,16 @@ export const crane_truck: Builder = (k) => {
   k.box('plain', P.fireRed, [0.6, 0.6, 7], [0, 4.4, 0.4], { r: [-0.6, 0, 0], tag: 'boom' });
   k.cyl('plain', P.dark, [0.06, 2.4, 0.06], [0, 4.6, 3.4], { tag: 'boom' });
   lights(k, 3.1, 2.4, P.accents[1], P.orange);
-  for (const z of [-2.2, 0, 2.2]) for (const x of [-1.2, 1.2]) k.wheel(x, 0.55, z, 1.1, 0.45);
+  for (const z of [-2.2, 0, 2.2]) for (const x of [-1.1, 1.1]) k.wheel(x, 0.55, z, 1.1, 0.45);
 };
 
 export const space_rover: Builder = (k) => {
   k.box('plain', P.white, [2.6, 1, 4.6], [0, 1.4, 0]);
   k.sphere('glass', P.glass[1], [2.2, 1.6, 2], [0, 2.2, 0.8]);
   k.box('plain', P.orange, [2.65, 0.3, 4.65], [0, 1.5, 0]);
-  for (const x of [-1.4, 1.4]) k.cyl('plain', P.accents[3], [1, 2.4, 1], [x * 0.6, 0.5, 2.8], { r: [0, 0, HALF_PI], tag: 'brush' });
+  for (const x of [-1.4, 1.4]) k.cyl('plain', P.accents[3], [1, 1, 1], [x * 0.6, 0.5, 2.8], { r: [0, 0, HALF_PI], tag: 'brush' });
   lights(k, 3, 0.8, P.teal, P.orange);
-  for (const z of [-1.6, 0, 1.6]) for (const x of [-1.4, 1.4]) k.wheel(x, 0.6, z, 1.2, 0.5, P.dark);
+  for (const z of [-1.6, 0, 1.6]) for (const x of [-1.1, 1.1]) k.wheel(x, 0.6, z, 1.2, 0.5, P.dark);
 };
 
 /** Helper Bot in truck form: a ladder truck. The rescue sequence swaps to helper_bot_robot when it waves. */

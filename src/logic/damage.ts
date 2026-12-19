@@ -1,6 +1,6 @@
 // §4.1–4.2 effectiveness matrix, power gating and applyDamage. Pure functions.
 import { FAMILY_BEATS, type Family, type ObjectMaterial } from '../data/materials';
-import { CRACKED_THRESHOLD, DEBRIS_CRUSH_MAX, DEBRIS_CRUSH_POWER } from '../data/tuning';
+import { DEBRIS_CRUSH_MAX, DEBRIS_CRUSH_POWER } from '../data/tuning';
 
 export type DamageSourceKind = 'weapon' | 'catastrophe' | 'debris';
 
@@ -12,6 +12,7 @@ export interface DamageSource {
   damage: number;
 }
 
+/** 'cracked' means stage ≥ 1 (§5.3): still standing and targetable. */
 export type ObjectState = 'intact' | 'cracked' | 'toppling' | 'broken';
 
 export interface DamageTarget {
@@ -20,6 +21,10 @@ export interface DamageTarget {
   hp: number;
   maxHp: number;
   state: ObjectState;
+  /** damage stages before the break (0–3) */
+  stages: number;
+  /** stages reached so far (0 = untouched look) */
+  stage: number;
 }
 
 export type DamageOutcome =
@@ -34,13 +39,25 @@ export type DamageOutcome =
 export interface DamageResult {
   outcome: DamageOutcome;
   amount: number;
-  /** crossed the cracked threshold with this hit */
-  crackedNow: boolean;
+  /** stage before and after this hit; a big hit can skip stages (stageTo − stageFrom > 1) */
+  stageFrom: number;
+  stageTo: number;
+}
+
+/**
+ * Stage for the remaining HP: stage k is reached once HP drops *below* 1 − k/(stages + 1) of max
+ * (1 stage: below 50%; 2: below 67% / 33%; 3: below 75% / 50% / 25%). Clamped to 0..stages.
+ */
+export function stageForHp(hp: number, maxHp: number, stages: number): number {
+  if (stages <= 0 || maxHp <= 0) return 0;
+  const k = Math.ceil((1 - hp / maxHp) * (stages + 1) - 1e-9) - 1;
+  return Math.max(0, Math.min(stages, k));
 }
 
 /** Does this weapon family beat this material? Catastrophes and debris are handled separately. */
 export function effective(family: Family, material: ObjectMaterial): boolean {
   if (material === 'protected' || material === 'scenery') return false;
+  if (material === 'basic') return true;
   return FAMILY_BEATS[family] === material;
 }
 
@@ -64,17 +81,17 @@ export function previewDamage(source: DamageSource, target: DamageTarget): { out
 /** The single damage function (§4.3): mutates hp/state and reports what happened. */
 export function applyDamage(source: DamageSource, target: DamageTarget): DamageResult {
   const { outcome, amount } = previewDamage(source, target);
-  if (outcome !== 'damaged' && outcome !== 'broken') return { outcome, amount: 0, crackedNow: false };
-  const wasCracked = target.state === 'cracked';
+  const stageFrom = target.stage;
+  if (outcome !== 'damaged' && outcome !== 'broken') return { outcome, amount: 0, stageFrom, stageTo: stageFrom };
   target.hp = Math.max(0, target.hp - amount);
-  let crackedNow = false;
   if (target.hp <= 0) {
     target.state = 'broken';
-  } else if (!wasCracked && target.hp < target.maxHp * CRACKED_THRESHOLD) {
-    target.state = 'cracked';
-    crackedNow = true;
+    return { outcome, amount, stageFrom, stageTo: stageFrom };
   }
-  return { outcome, amount, crackedNow };
+  const next = Math.max(stageFrom, stageForHp(target.hp, target.maxHp, target.stages));
+  target.stage = next;
+  if (next >= 1) target.state = 'cracked';
+  return { outcome, amount, stageFrom, stageTo: next };
 }
 
 /** Cursor state for hovering an object with a family selected (§2 step 1). */

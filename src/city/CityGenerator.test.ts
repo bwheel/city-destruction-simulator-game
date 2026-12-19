@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { archetype } from '../data/archetypes';
 import { LEVELS } from '../data/levels';
-import { generateCity, rectsOverlap } from './CityGenerator';
+import { MATERIAL_MIX_TOLERANCE } from '../data/tuning';
+import { generateCity, materialMix, rectsOverlap } from './CityGenerator';
 import { isConnected } from './roadGraph';
 
 describe('CityGenerator', () => {
@@ -52,4 +53,20 @@ describe('CityGenerator', () => {
       });
     });
   }
+
+  describe('§7 material mix (share of meter value)', () => {
+    const mixes = LEVELS.map((def) => materialMix(generateCity(def)));
+    LEVELS.forEach((def, i) => {
+      it(`${def.name}: [basic, wood, glass, metal] within ±${MATERIAL_MIX_TOLERANCE} of ${def.materialMix.join('/')}`, () => {
+        const m = mixes[i]!;
+        m.forEach((pct, k) => expect(Math.abs(pct - def.materialMix[k]!), `${['basic', 'wood', 'glass', 'metal'][k]} ${pct.toFixed(1)}%`).toBeLessThanOrEqual(MATERIAL_MIX_TOLERANCE));
+      });
+    });
+    it('the restricted share goes up every level', () => {
+      const restricted = mixes.map((m) => 100 - m[0]);
+      for (let i = 1; i < restricted.length; i++) expect(restricted[i]!).toBeGreaterThan(restricted[i - 1]!);
+      const targets = LEVELS.map((d) => 100 - d.materialMix[0]);
+      for (let i = 1; i < targets.length; i++) expect(targets[i]!).toBeGreaterThan(targets[i - 1]!);
+    });
+  });
 });

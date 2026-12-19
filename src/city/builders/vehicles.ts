@@ -11,17 +11,17 @@ function paintOf(o: BuildOpts): readonly string[] {
 
 export const wood_car: Builder = (k) => {
   const body = k.wood();
-  k.box('wood', body, [1.6, 0.8, 3], [0, 0.75, 0]);
-  k.box('wood', P.wood[2], [1.4, 0.75, 1.5], [0, 1.5, -0.2]);
+  k.box('wood', body, [1.6, 0.8, 3], [0, 0.75, 0], { stage: 0 });
+  k.box('wood', P.wood[2], [1.4, 0.75, 1.5], [0, 1.5, -0.2], { stage: 1 });
   k.box('plain', k.accent(), [1.65, 0.2, 3.05], [0, 0.9, 0], { noCollide: true });
   for (const z of [-1, 1]) for (const x of [-0.85, 0.85]) k.wheel(x, 0.45, z, 0.9, 0.4);
 };
 
 export const metal_car: Builder = (k) => {
   const body = k.metal();
-  k.box('metal', body, [1.7, 0.8, 3.1], [0, 0.75, 0]);
-  k.box('metal', P.metal[2], [1.45, 0.7, 1.6], [0, 1.5, -0.25]);
-  k.box('plain', P.glass[2], [1.47, 0.45, 0.1], [0, 1.55, 0.55], { noCollide: true });
+  k.box('metal', body, [1.7, 0.8, 3.1], [0, 0.75, 0], { stage: 0 });
+  k.box('metal', P.metal[2], [1.45, 0.7, 1.6], [0, 1.5, -0.25], { stage: 1 });
+  k.box('plain', P.glass[2], [1.47, 0.45, 0.1], [0, 1.55, 0.55], { noCollide: true, stage: 1 });
   k.box('plain', k.accent(), [1.75, 0.18, 3.15], [0, 0.95, 0], { noCollide: true });
   k.box('glow', P.accents[1], [0.3, 0.2, 0.1], [0.55, 0.85, 1.56], { noCollide: true });
   k.box('glow', P.accents[1], [0.3, 0.2, 0.1], [-0.55, 0.85, 1.56], { noCollide: true });
@@ -30,8 +30,8 @@ export const metal_car: Builder = (k) => {
 
 export const hover_car: Builder = (k) => {
   const body = k.metal();
-  k.box('metal', body, [1.7, 0.7, 3.1], [0, 0.6, 0]);
-  k.sphere('glass', P.glass[1], [1.4, 1.1, 1.8], [0, 1.1, -0.2]);
+  k.box('metal', body, [1.7, 0.7, 3.1], [0, 0.6, 0], { stage: 0 });
+  k.sphere('glass', P.glass[1], [1.4, 1.1, 1.8], [0, 1.1, -0.2], { stage: 1 });
   k.box('plain', k.accent(), [1.9, 0.2, 2.4], [0, 0.45, 0], { noCollide: true });
   k.box('glow', P.teal, [1.2, 0.1, 2.2], [0, 0.2, 0], { noCollide: true });
   k.box('glow', P.accents[3], [1.2, 0.2, 0.1], [0, 0.65, -1.56], { noCollide: true });
@@ -39,11 +39,12 @@ export const hover_car: Builder = (k) => {
 
 export const bus: Builder = (k) => {
   const body = k.metal();
-  k.box('metal', body, [2.2, 2.2, 5.8], [0, 1.5, 0]);
-  k.box('plain', P.glass[2], [2.25, 0.7, 4.6], [0, 1.9, -0.3], { noCollide: true });
-  k.box('plain', P.glass[2], [2, 0.9, 0.1], [0, 1.9, 2.91], { noCollide: true });
-  k.box('plain', P.accents[1], [2.25, 0.3, 5.85], [0, 1.05, 0], { noCollide: true });
-  for (const z of [-1.9, 1.9]) for (const x of [-1.05, 1.05]) k.wheel(x, 0.5, z, 1, 0.45);
+  // stages: 1 the windows, 2 the stripe and a wheel that rolls away
+  k.box('metal', body, [2.2, 2.2, 5.8], [0, 1.5, 0], { stage: 0 });
+  k.box('plain', P.glass[2], [2.25, 0.7, 4.6], [0, 1.9, -0.3], { noCollide: true, stage: 1 });
+  k.box('plain', P.glass[2], [2, 0.9, 0.1], [0, 1.9, 2.91], { noCollide: true, stage: 1 });
+  k.box('plain', P.accents[1], [2.25, 0.3, 5.85], [0, 1.05, 0], { noCollide: true, stage: 2 });
+  for (const z of [-1.9, 1.9]) for (const x of [-1.05, 1.05]) k.wheel(x, 0.5, z, 1, 0.45).stage = z > 0 && x > 0 ? 2 : 0;
 };
 
 export const fuel_truck: Builder = (k) => {
@@ -119,12 +120,13 @@ export const digger: Builder = (k) => {
 };
 
 export const dump_truck: Builder = (k) => {
-  k.box('metal', P.metal[1], [2.4, 0.6, 4.6], [0, 0.9, 0]);
-  k.box('metal', P.metal[0], [2.2, 1.6, 1.3], [0, 1.95, 1.65]);
-  k.box('plain', P.glass[2], [1.9, 0.6, 0.1], [0, 2.3, 2.32], { noCollide: true });
+  // stages: 1 the windscreen, 2 the cab and a wheel (the tipping bed is an animation pivot and stays)
+  k.box('metal', P.metal[1], [2.4, 0.6, 4.6], [0, 0.9, 0], { stage: 0 });
+  k.box('metal', P.metal[0], [2.2, 1.6, 1.3], [0, 1.95, 1.65], { stage: 2 });
+  k.box('plain', P.glass[2], [1.9, 0.6, 0.1], [0, 2.3, 2.32], { noCollide: true, stage: 1 });
   k.box('plain', P.accents[1], [2.4, 1.5, 2.9], [0, 1.95, -0.8], { tag: 'bed' });
   k.box('wood', P.dirt, [2, 0.6, 2.4], [0, 2.6, -0.8], { tag: 'bed', noCollide: true });
-  for (const z of [-1.5, 1.5]) for (const x of [-1.2, 1.2]) k.wheel(x, 0.6, z, 1.2, 0.55);
+  for (const z of [-1.5, 1.5]) for (const x of [-1.2, 1.2]) k.wheel(x, 0.6, z, 1.2, 0.55).stage = z > 0 && x > 0 ? 2 : 0;
 };
 
 export const bulldozer: Builder = (k) => {

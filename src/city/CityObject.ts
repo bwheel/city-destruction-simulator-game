@@ -15,6 +15,8 @@ export interface PartInst {
   /** base colour (sRGB hex converted) */
   base: Color;
   detached: boolean;
+  /** damage stage this part pops off at (0 = stays for the break), from assignStages */
+  stage: number;
 }
 
 export class CityObject {
@@ -28,6 +30,13 @@ export class CityObject {
   body: RAPIER.RigidBody | null = null;
   hp: number;
   state: ObjectState = 'intact';
+  /** stages of destruction reached so far (§5.3) */
+  stage = 0;
+  /** stage visuals: lean axis (unit, xz) and timers for smoke puffs, dizzy stars and the idle wobble */
+  leanX = 0;
+  leanZ = 1;
+  stageFxT = 0;
+  stageWobbleT = 0;
   wobbleT = 99;
   wobbleAmp = 0;
   /** heat-ray glow (decays) and permanent toasting */
@@ -64,6 +73,7 @@ export class CityObject {
     readonly parts: PartInst[],
     readonly colliders: ColliderBox[],
     readonly maxHp: number,
+    readonly stages: number,
   ) {
     this.hp = maxHp;
   }

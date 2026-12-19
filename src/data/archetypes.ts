@@ -1,6 +1,6 @@
 // §5.2 object archetypes. Pure data: size class, material, minPower, break style, builder id.
 import type { ObjectMaterial } from './materials';
-import { HP_BASE_SMALL, HP_CLASS_FACTOR, HP_TINY } from './tuning';
+import { HP_BASE_SMALL, HP_CLASS_FACTOR, HP_MULT_MAX, HP_TINY, STAGES_BY_SIZE } from './tuning';
 
 export type SizeClass = 'tiny' | 'small' | 'medium' | 'large' | 'huge' | 'mega';
 export type BreakStyle = 'pop' | 'splinter' | 'shatter' | 'crumple' | 'topple' | 'never';
@@ -20,6 +20,12 @@ export interface ArchetypeDef {
   hover?: boolean;
   /** fuel tanks and the launch rocket burst into extra confetti */
   confettiBurst?: boolean;
+  /** toughness within the size class (§5.1): HP × this, max ×3 */
+  hpMult?: 1 | 1.5 | 2 | 3;
+  /** damage stages before the break, 0–3 (§5.3); default from size */
+  stages?: number;
+  /** basic toys: build this archetype, then repaint it in toy-block colours */
+  basicFrom?: string;
 }
 
 export const SIZE_CLASSES: readonly SizeClass[] = ['tiny', 'small', 'medium', 'large', 'huge', 'mega'];
@@ -29,6 +35,21 @@ export function hpForSize(size: SizeClass): number {
   if (size === 'tiny') return HP_TINY;
   const k = SIZE_CLASSES.indexOf(size) - 1;
   return HP_BASE_SMALL * HP_CLASS_FACTOR ** k;
+}
+
+/** Max HP of an archetype: size-class HP × its toughness multiplier (§5.1). */
+export function hpFor(def: Pick<ArchetypeDef, 'size' | 'hpMult'>): number {
+  return Math.round(hpForSize(def.size) * Math.min(HP_MULT_MAX, def.hpMult ?? 1));
+}
+
+/** Damage stages before the break (§5.3). */
+export function stagesFor(def: Pick<ArchetypeDef, 'size' | 'stages'>): number {
+  return def.stages ?? STAGES_BY_SIZE[def.size];
+}
+
+/** The builder that makes this archetype's look (basic toys borrow another archetype's). */
+export function builderId(def: Pick<ArchetypeDef, 'id' | 'basicFrom'>): string {
+  return def.basicFrom ?? def.id;
 }
 
 /** size ordering helper: is `a` at most `b`? */
@@ -49,6 +70,11 @@ function a(
 }
 
 const LIST: ArchetypeDef[] = [
+  // BASIC toys: every weapon breaks them (§4.1). Built new, or repainted from another archetype.
+  a('toy_fort', 'Toy fort', 'basic', 'medium', 'pop', [5.5, 5.5], { hpMult: 2, stages: 3 }),
+  a('block_tower', 'Block tower', 'basic', 'large', 'pop', [6, 6], { hpMult: 1.5, stages: 3 }),
+  a('toy_apartment', 'Toy apartment', 'basic', 'large', 'pop', [6.5, 6.5], { hpMult: 2, stages: 3 }),
+
   // WOOD
   a('fence', 'Fence', 'wood', 'tiny', 'splinter', [3.2, 0.5]),
   a('sawhorse', 'Sawhorse', 'wood', 'tiny', 'splinter', [1.6, 0.8]),
@@ -116,7 +142,34 @@ const LIST: ArchetypeDef[] = [
   { id: 'police_station', name: 'Police station', material: 'protected', size: 'large', minPower: 4, breakStyle: 'never', footprint: [6.8, 6.4], moves: 'none' },
 ];
 
-export const ARCHETYPES: Record<string, ArchetypeDef> = Object.fromEntries(LIST.map((d) => [d.id, d]));
+const BASE: Record<string, ArchetypeDef> = Object.fromEntries(LIST.map((d) => [d.id, d]));
+
+/** A basic toy that reuses another archetype's builder, footprint and movement. */
+function basic(id: string, name: string, from: string, size: SizeClass, extra: Partial<ArchetypeDef> = {}): ArchetypeDef {
+  const src = BASE[from];
+  if (!src) throw new Error(`basic ${id}: unknown base ${from}`);
+  const d: ArchetypeDef = { id, name, material: 'basic', size, minPower: 1, breakStyle: 'pop', footprint: src.footprint, moves: src.moves, basicFrom: from, ...extra };
+  if (src.hover) d.hover = true;
+  return d;
+}
+
+const BASIC_REPAINTS: ArchetypeDef[] = [
+  basic('basic_bench', 'Toy bench', 'bench', 'tiny'),
+  basic('basic_mailbox', 'Toy mailbox', 'mailbox', 'tiny'),
+  basic('basic_car', 'Toy-block car', 'wood_car', 'small'),
+  basic('basic_kiosk', 'Toy kiosk', 'ticket_booth', 'small', { hpMult: 1.5 }),
+  basic('basic_cottage', 'Toy cottage', 'cottage', 'medium'),
+  basic('basic_shop', 'Toy shop', 'shop', 'medium'),
+  basic('basic_traincar', 'Toy train car', 'wood_traincar', 'medium'),
+  basic('basic_bus', 'Toy bus', 'bus', 'medium', { hpMult: 1.5 }),
+  basic('basic_truck', 'Toy dump truck', 'dump_truck', 'medium', { hpMult: 1.5 }),
+  basic('basic_barn', 'Toy barn', 'barn', 'large'),
+  basic('basic_hover_car', 'Toy hover car', 'hover_car', 'small'),
+  // Train Town's road bridge over the creek: a toy version so level 1 is mostly basic
+  basic('basic_bridge', 'Toy bridge', 'steel_bridge', 'large', { hpMult: 1.5 }),
+];
+
+export const ARCHETYPES: Record<string, ArchetypeDef> = { ...BASE, ...Object.fromEntries(BASIC_REPAINTS.map((d) => [d.id, d])) };
 
 export function archetype(id: string): ArchetypeDef {
   const def = ARCHETYPES[id];

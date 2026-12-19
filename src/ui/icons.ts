@@ -1,4 +1,6 @@
 // Inline SVG icons generated in code (§9). Chunky shapes, thick outlines, no text needed.
+import { CATASTROPHES } from '../data/catastrophes';
+import { WEAPONS, type WeaponId } from '../data/weapons';
 
 const INK = '#1E2A4A';
 const S = `stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"`;
@@ -60,6 +62,14 @@ const ICONS: Record<string, string> = {
   wood: svg(`<rect x="8" y="14" width="48" height="36" rx="4" fill="#F4A259" ${S}/><path d="M12 24 q20-6 40 0 M12 34 q20 6 40 0 M12 43 q20-5 40 0" fill="none" stroke="#C8632A" stroke-width="2.5"/>`),
   glass: svg(`<rect x="10" y="10" width="44" height="44" rx="4" fill="#8EDCFF" ${S}/><path d="M18 44 L36 18 M30 48 L46 24" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`),
   metal: svg(`<rect x="8" y="12" width="48" height="40" rx="4" fill="#B8C2CC" ${S}/><circle cx="16" cy="20" r="3.5" fill="#FFD23F" ${S}/><circle cx="48" cy="20" r="3.5" fill="#FFD23F" ${S}/><circle cx="16" cy="44" r="3.5" fill="#FFD23F" ${S}/><circle cx="48" cy="44" r="3.5" fill="#FFD23F" ${S}/>`),
+  basic: svg(`<rect x="10" y="10" width="44" height="44" rx="6" fill="#E63946" ${S}/><path d="M10 21 h11 v11 h-11z M32 10 h11 v11 h-11z M21 21 h11 v11 h-11z M43 21 h11 v11 h-11z M10 43 h11 v11 h-11z M32 43 h11 v11 h-11z M21 32 h11 v11 h-11z M43 32 h11 v11 h-11z" fill="#FFD23F"/><rect x="10" y="10" width="44" height="44" rx="6" fill="none" ${S}/>`),
+  city: svg(`<rect x="6" y="30" width="16" height="26" rx="2" fill="#F4A259" ${S}/><rect x="24" y="14" width="16" height="42" rx="2" fill="#8EDCFF" ${S}/><rect x="42" y="26" width="16" height="30" rx="2" fill="#E63946" ${S}/><path d="M28 22 h8 M28 30 h8 M28 38 h8 M10 38 h8 M46 34 h8 M46 42 h8" stroke="${INK}" stroke-width="3"/><path d="M4 56 H60" ${S}/>`),
+  gift: svg(`<rect x="8" y="26" width="48" height="32" rx="4" fill="#FF5DA2" ${S}/><rect x="4" y="18" width="56" height="12" rx="3" fill="#FF8FC4" ${S}/><path d="M32 18 V58" stroke="#FFD23F" stroke-width="7"/><path d="M32 18 V58" fill="none" ${S}/><path d="M32 18 c-6-12-20-12-18-2 c1 4 10 4 18 2z M32 18 c6-12 20-12 18-2 c-1 4-10 4-18 2z" fill="#FFD23F" ${S}/>`),
+  towTruck: svg(`<rect x="22" y="26" width="34" height="18" rx="3" fill="#FFD23F" ${S}/><rect x="40" y="16" width="16" height="12" rx="2" fill="#8EDCFF" ${S}/><path d="M24 26 L8 10 M8 10 v14" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M8 24 a4 4 0 1 0 6 2" fill="none" stroke="#8E9AA8" stroke-width="4"/><circle cx="30" cy="48" r="6" fill="${INK}"/><circle cx="50" cy="48" r="6" fill="${INK}"/>`),
+  helicopter: svg(`<ellipse cx="30" cy="36" rx="18" ry="13" fill="#E63946" ${S}/><path d="M22 32 a8 8 0 0 1 16 0z" fill="#8EDCFF" ${S}/><path d="M46 34 H60 v-6" fill="none" ${S}/><path d="M8 16 H52 M30 16 v8" ${S}/><path d="M18 52 H44 M24 49 v3 M38 49 v3" ${S}/>`),
+  craneTruck: svg(`<rect x="6" y="34" width="44" height="14" rx="3" fill="#FF8C1A" ${S}/><rect x="40" y="24" width="16" height="12" rx="2" fill="#8EDCFF" ${S}/><path d="M14 34 L44 8 M44 8 v16" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><rect x="40" y="22" width="8" height="5" fill="#FFD23F" ${S}/><circle cx="16" cy="52" r="6" fill="${INK}"/><circle cx="42" cy="52" r="6" fill="${INK}"/>`),
+  spaceRover: svg(`<rect x="8" y="30" width="48" height="14" rx="4" fill="#fff" ${S}/><path d="M18 30 a14 12 0 0 1 28 0z" fill="#8EDCFF" ${S}/><path d="M48 22 V8" ${S}/><circle cx="48" cy="8" r="3.5" fill="#E63946" ${S}/><circle cx="16" cy="50" r="6" fill="${INK}"/><circle cx="32" cy="50" r="6" fill="${INK}"/><circle cx="48" cy="50" r="6" fill="${INK}"/>`),
+  helperBot: svg(`<rect x="16" y="22" width="32" height="26" rx="6" fill="#4ADE80" ${S}/><rect x="22" y="8" width="20" height="14" rx="4" fill="#fff" ${S}/><circle cx="28" cy="15" r="2.5" fill="${INK}"/><circle cx="36" cy="15" r="2.5" fill="${INK}"/><path d="M16 30 h-8 v10 M48 30 h8 v10 M24 48 v10 M40 48 v10" fill="none" ${S}/><path d="M26 34 h12" ${S}/>`),
   fireTruck: svg(`<rect x="4" y="24" width="40" height="20" rx="3" fill="#E63946" ${S}/><rect x="40" y="28" width="18" height="16" rx="3" fill="#E63946" ${S}/><circle cx="14" cy="48" r="6" fill="${INK}"/><circle cx="46" cy="48" r="6" fill="${INK}"/><path d="M8 18 L40 14" stroke="#DDE3EA" stroke-width="5" stroke-linecap="round"/>`),
 };
 
@@ -71,3 +81,26 @@ export const FAMILY_ICON: Record<string, string> = { laser: 'laser', rail: 'rail
 export const CATASTROPHE_ICON: Record<string, string> = { cat_ufo: 'ufo', cat_dino: 'dino', cat_train: 'train', cat_meteor: 'meteor', cat_robot: 'robot' };
 export const LEVEL_ICON: Record<string, string> = { train: 'train', dino: 'dino', crane: 'crane', rocket: 'rocket', robot: 'robot' };
 export const MATERIAL_ICON: Record<string, string> = { laser: 'wood', rail: 'glass', rocket: 'metal' };
+export const RESCUE_ICON: Record<string, string> = {
+  'fire-engine': 'fireTruck',
+  'police-car': 'shield',
+  'tow-truck': 'towTruck',
+  helicopter: 'helicopter',
+  'crane-truck': 'craneTruck',
+  'space-rover': 'spaceRover',
+  'helper-bot': 'helperBot',
+};
+
+/** Icon for anything that can be unlocked or rewarded: weapons, catastrophes, cosmetics, rescue vehicles. */
+export function unlockIcon(id: string): string {
+  if (id in WEAPONS) return FAMILY_ICON[WEAPONS[id as WeaponId].family] ?? 'star';
+  if (id in CATASTROPHES) return CATASTROPHE_ICON[id] ?? 'star';
+  if (id in RESCUE_ICON) return RESCUE_ICON[id]!;
+  if (id.startsWith('paint')) return 'paint';
+  if (id === 'cursor_hook') return 'hook';
+  if (id === 'cursor_ufo') return 'ufo';
+  if (id === 'cursor_claw') return 'claw';
+  if (id === 'skin_dino_rockets') return 'dino';
+  if (id === 'skin_star_zapper') return 'sparkle';
+  return 'star';
+}

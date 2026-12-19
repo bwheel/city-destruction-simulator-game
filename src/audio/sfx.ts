@@ -142,6 +142,27 @@ export class Sfx {
     this.fmClang(this.vary(140), 0.3, 0.18);
     this.tone('sine', 300, 900, 0.25, 0.12, { vibrato: 60, vibRate: 18, when: 0.08 });
   }
+  /** basic toy hit: a hollow plastic bonk */
+  plasticBonk(): void {
+    if (!this.a.claim('bonk', 3, 0.12)) return;
+    this.tone('square', this.vary(520), 380, 0.08, 0.1, { filter: 1800 });
+    this.tone('sine', this.vary(260), 200, 0.1, 0.2);
+  }
+  /** basic toy break: a bright pop */
+  plasticPop(big = false): void {
+    if (!this.a.claim('ppop', 5, 0.2)) return;
+    this.tone('sine', this.vary(big ? 500 : 700), big ? 1300 : 1700, 0.09, 0.3);
+    this.noise(0.05, 0.25, 'bandpass', 2500, 1800, { q: 3 });
+    this.tone('triangle', this.vary(1400), 1400, 0.12, 0.08, { when: 0.07 });
+  }
+  /** a damage stage (§5.3): a clunk that rises in pitch with each stage */
+  stageClunk(stage: number): void {
+    if (!this.a.claim('stage', 3, 0.15)) return;
+    const f = 180 * 2 ** ((Math.max(1, stage) - 1) * 4 / 12);
+    this.tone('triangle', f, f * 0.7, 0.16, 0.28);
+    this.noise(0.06, 0.15, 'lowpass', 900, 300);
+    this.tone('sine', f * 4, f * 4, 0.1, 0.06, { when: 0.06 });
+  }
   boing(): void {
     if (!this.a.claim('boing', 2, 0.35)) return;
     const ctx = this.ctx;

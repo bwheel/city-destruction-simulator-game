@@ -11,7 +11,8 @@ export interface V3Like {
 export interface GameEvents {
   objectHit: { id: number; outcome: DamageOutcome; at: V3Like; material: string; family?: Family; byCatastrophe: boolean };
   objectBroken: { id: number; at: V3Like; material: string; size: string; points: number; meter: number; chain: number; family?: Family; byCatastrophe: boolean; archetype: string };
-  objectCracked: { id: number; at: V3Like };
+  /** an object reached a new damage stage (§5.3); a big hit can skip stages, `stage` is the one reached */
+  objectStage: { id: number; at: V3Like; stage: number; stages: number; material: string };
   mismatch: { id: number; at: V3Like; correct: Family; repeat: number };
   locked: { id: number; at: V3Like };
   protectedHit: { at: V3Like };

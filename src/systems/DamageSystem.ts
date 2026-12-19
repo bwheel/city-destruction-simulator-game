@@ -6,8 +6,18 @@ import type { CityObject } from '../city/CityObject';
 import type { CityScene } from '../city/CityScene';
 import type { EventBus } from '../core/events';
 import { rand } from '../core/math';
-import { FAMILY_BEATS, type Family } from '../data/materials';
-import { DEBRIS_CRUSH_COOLDOWN_S, DEBRIS_CRUSH_MAX, MISMATCH_VOICE_REPEAT, TOPPLE_MAX_S } from '../data/tuning';
+import { FAMILY_BEATS, familyBeating, type Family } from '../data/materials';
+import {
+  DEBRIS_CRUSH_COOLDOWN_S,
+  DEBRIS_CRUSH_MAX,
+  MISMATCH_VOICE_REPEAT,
+  STAGE_DARKEN,
+  STAGE_DIZZY_EVERY_S,
+  STAGE_IDLE_WOBBLE_EVERY_S,
+  STAGE_LEAN_DEG,
+  STAGE_SMOKE_PUFF_EVERY_S,
+  TOPPLE_MAX_S,
+} from '../data/tuning';
 import { applyDamage, type DamageSource } from '../logic/damage';
 import type { LevelRuntime } from '../game/LevelRuntime';
 import type { DebrisSystem } from '../physics/DebrisSystem';
@@ -50,12 +60,15 @@ interface Crumple {
 }
 
 const UP = new Vector3(0, 1, 0);
-const FAMILY_OF: Record<string, Family> = { wood: 'laser', glass: 'rail', metal: 'rocket' };
+const DEG = Math.PI / 180;
 
 export class DamageSystem {
   private queue: HitRequest[] = [];
   private topples: Topple[] = [];
   private crumples: Crumple[] = [];
+  /** standing objects at stage ≥ 2: smoke puffs, dizzy stars and the idle wobble */
+  private staged: CityObject[] = [];
+  private time = 0;
   private m = new Matrix4();
   private p = new Vector3();
   private q = new Quaternion();
@@ -106,7 +119,7 @@ export class DamageSystem {
       case 'mismatch': {
         this.wobble(obj, 0.28);
         this.fx.puff(at.x, at.y, at.z, 0.5, 3);
-        const correct = FAMILY_OF[obj.material] ?? 'laser';
+        const correct = familyBeating(obj.material) ?? 'laser';
         const lvl = this.level;
         let repeat = 1;
         if (lvl) {
@@ -141,7 +154,7 @@ export class DamageSystem {
     if (r.outcome === 'damaged') {
       this.wobble(obj, h.source.kind === 'debris' ? 0.05 : 0.14);
       if (!h.opts.quiet) this.fx.puff(at.x, at.y, at.z, 0.45, 3);
-      if (r.crackedNow) this.crack(obj, at);
+      if (r.stageTo > r.stageFrom) this.applyStage(obj, r.stageFrom, r.stageTo, at);
       this.bus.emit('objectHit', { id: obj.id, outcome: 'damaged', at, material: obj.material, family: fam, byCatastrophe: !!h.opts.catastrophe });
       return;
     }
@@ -154,28 +167,74 @@ export class DamageSystem {
     this.scene.wake(obj);
   }
 
-  /** Below 50%: 1–3 outer parts pop off, the object leans and darkens. */
-  private crack(obj: CityObject, at: Vector3): void {
-    const candidates = obj.parts
-      .filter((pi) => pi.slot && !pi.detached && !pi.part.tag)
-      .sort((a, b) => vol(a) - vol(b));
-    const n = Math.min(candidates.length - 1, 1 + Math.floor(Math.random() * 3));
-    for (let i = 0; i < n; i++) {
-      const pi = candidates[Math.floor(Math.random() * Math.min(candidates.length, 6))];
-      if (!pi || pi.detached) continue;
+  /**
+   * Stages of destruction (§5.3): parts assigned to each reached stage pop off, the object leans further and darkens.
+   * A big hit that skips stages plays every skipped stage at once. Stages give no meter credit.
+   */
+  private applyStage(obj: CityObject, from: number, to: number, at: Vector3): void {
+    for (const pi of obj.parts) {
+      if (pi.detached || !pi.slot || pi.stage <= from || pi.stage > to) continue;
       this.spawnPart(obj, pi, at, 0.6, 'pop', undefined);
+      pi.slot.batch.free(pi.slot.index);
+      pi.slot = null;
       pi.detached = true;
     }
-    if (!obj.moving) {
-      const ax = rand(-1, 1);
-      const az = rand(-1, 1);
-      const len = Math.hypot(ax, az) || 1;
-      obj.tilt.setFromAxisAngle(this.v.set(ax / len, 0, az / len), rand(2, 4) * (Math.PI / 180));
+    if (from === 0) {
+      // lean away from the first hit that staged it
+      let ax = obj.pos.x - at.x;
+      let az = obj.pos.z - at.z;
+      const len = Math.hypot(ax, az);
+      if (len < 0.01) {
+        ax = rand(-1, 1);
+        az = rand(-1, 1);
+      }
+      const l2 = Math.hypot(ax, az) || 1;
+      // rotate about the axis perpendicular to the push so the top tips away
+      obj.leanX = az / l2;
+      obj.leanZ = -ax / l2;
     }
-    obj.darken = 0.1;
+    if (!obj.moving) obj.tilt.setFromAxisAngle(this.v.set(obj.leanX, 0, obj.leanZ), (STAGE_LEAN_DEG[Math.min(to, 3)] ?? 6) * DEG);
+    obj.darken = STAGE_DARKEN[Math.min(to, 3)] ?? 0.15;
     obj.colorDirty = true;
     this.scene.wake(obj);
-    this.bus.emit('objectCracked', { id: obj.id, at });
+    const c = obj.center(this.v);
+    this.fx.puff(c.x, c.y + obj.height * 0.3, c.z, obj.size === 'small' ? 0.6 : 1, 4 + to * 2);
+    if (to >= 2 && !this.staged.includes(obj)) {
+      obj.stageFxT = 0;
+      obj.stageWobbleT = 0;
+      this.staged.push(obj);
+    }
+    this.bus.emit('objectStage', { id: obj.id, at: c.clone(), stage: to, stages: obj.stages, material: obj.material });
+  }
+
+  /** Lingering stage effects: a cartoon smoke puff every 2 s, and at the last stage dizzy stars and a wobble. */
+  private updateStaged(dt: number): void {
+    for (let i = this.staged.length - 1; i >= 0; i--) {
+      const o = this.staged[i]!;
+      // gone, hidden, or replaced by a fresh copy in the rescue rebuild
+      if (!o.alive || o.hidden || this.scene.objects[o.id] !== o) {
+        this.staged.splice(i, 1);
+        continue;
+      }
+      o.stageFxT -= dt;
+      const last = o.stage >= 3 || o.stage >= o.stages;
+      if (o.stageFxT <= 0) {
+        if (last) {
+          o.stageFxT = STAGE_DIZZY_EVERY_S;
+          this.fx.dizzyStars(o.pos.x, o.pos.y + o.height + 0.6, o.pos.z, Math.max(0.8, o.radius * 0.35), this.time);
+        } else {
+          o.stageFxT = STAGE_SMOKE_PUFF_EVERY_S;
+          this.fx.puff(o.pos.x + rand(-0.4, 0.4), o.pos.y + o.height * 0.9, o.pos.z + rand(-0.4, 0.4), 0.45, 2);
+        }
+      }
+      if (last && !o.moving) {
+        o.stageWobbleT -= dt;
+        if (o.stageWobbleT <= 0) {
+          o.stageWobbleT = STAGE_IDLE_WOBBLE_EVERY_S;
+          this.wobble(o, 0.04);
+        }
+      }
+    }
   }
 
   /** Break: score it, then pop apart (or topple first, or crumple first). */
@@ -207,7 +266,7 @@ export class DamageSystem {
       this.startTopple(obj, at, opts);
       return;
     }
-    if (obj.def.breakStyle === 'crumple') {
+    if (obj.def.breakStyle === 'crumple' || (obj.material === 'basic' && opts.family === 'rocket' && !opts.catastrophe)) {
       obj.state = 'toppling'; // not targetable while it squashes
       this.scene.removeBody(obj);
       this.crumples.push({ obj, t: 0, at: at.clone(), opts });
@@ -254,7 +313,9 @@ export class DamageSystem {
   }
 
   update(dt: number): void {
+    this.time += dt;
     for (const o of this.scene.objects) if (o.crushCooldown > 0) o.crushCooldown -= dt;
+    this.updateStaged(dt);
 
     for (let i = this.crumples.length - 1; i >= 0; i--) {
       const c = this.crumples[i]!;
@@ -303,9 +364,9 @@ export class DamageSystem {
     this.scene.removeBody(obj);
     obj.updateMatrix();
     obj.state = 'broken';
-    const style = styleFor(obj);
+    const style = styleFor(obj, opts);
     const push = opts.push ?? (opts.catastrophe ? 1.4 : 1);
-    const toastedFrom = opts.family === 'laser' && obj.material === 'wood';
+    const toastedFrom = opts.family === 'laser' && (obj.material === 'wood' || (obj.material === 'basic' && !opts.catastrophe));
     // budget: skip tiny decorative parts first if the break is huge
     const live = obj.parts.filter((pi) => pi.slot && !pi.detached);
     const maxPieces = Math.max(12, Math.floor(this.debris.activeBudget * 0.45));
@@ -426,6 +487,7 @@ export class DamageSystem {
     }
     this.topples = [];
     this.crumples = [];
+    this.staged = [];
     this.queue = [];
   }
 
@@ -440,7 +502,12 @@ function vol(pi: PartInst): number {
   return pi.part.s[0] * pi.part.s[1] * pi.part.s[2];
 }
 
-function styleFor(obj: CityObject): 'pop' | 'splinter' | 'shatter' | 'crumple' {
+function styleFor(obj: CityObject, opts: HitOpts): 'pop' | 'splinter' | 'shatter' | 'crumple' {
+  // basic toys break in the style of whatever hit them last (§4.1); catastrophes give a plain pop
+  if (obj.material === 'basic') {
+    if (opts.catastrophe || !opts.family) return 'pop';
+    return opts.family === 'laser' ? 'splinter' : opts.family === 'rail' ? 'shatter' : 'crumple';
+  }
   const s = obj.def.breakStyle;
   if (s === 'splinter' || s === 'shatter' || s === 'crumple' || s === 'pop') return s;
   // topple lands then breaks in its material's style

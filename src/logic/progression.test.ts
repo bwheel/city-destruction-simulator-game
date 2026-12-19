@@ -8,8 +8,12 @@ import {
   bestWeapon,
   breakableWith,
   completeLevel,
+  weaponFor,
   deriveUnlocked,
   guaranteedScoreAtStart,
+  nextUnlock,
+  progressTo,
+  unlockSteps,
   unlocksAt,
   unlocksBetween,
   type LevelProgress,
@@ -46,6 +50,39 @@ describe('unlock table', () => {
   });
 });
 
+describe('next toy tracker (§9.1)', () => {
+  it('names the next unlock and the fraction from the previous threshold', () => {
+    const a = nextUnlock(0);
+    expect(a?.def.id).toBe('paint_blue');
+    expect(a?.fraction).toBe(0);
+    expect(nextUnlock(150)?.fraction).toBeCloseTo(0.5);
+    const b = nextUnlock(300); // inclusive: paint_blue is already owned
+    expect(b?.def.id).toBe('rail1');
+    expect(b?.from).toBe(300);
+    expect(b?.fraction).toBe(0);
+    expect(nextUnlock(550)?.fraction).toBeCloseTo(0.5);
+  });
+  it('returns null once everything is unlocked', () => {
+    expect(nextUnlock(UNLOCKS[UNLOCKS.length - 1]!.at)).toBeNull();
+    expect(nextUnlock(10_000_000)).toBeNull();
+  });
+  it('progressTo is clamped and treats free items as done', () => {
+    expect(progressTo(3000, 1500)).toBeCloseTo(0.5);
+    expect(progressTo(3000, 9000)).toBe(1);
+    expect(progressTo(0, 0)).toBe(1);
+  });
+  it('unlockSteps fills, bursts and moves on for each crossed threshold', () => {
+    expect(unlockSteps(0, 150)).toEqual([{ id: 'paint_blue', from: 0, to: 0.5, reached: false }]);
+    const s = unlockSteps(150, 550);
+    expect(s.map((x) => [x.id, x.reached])).toEqual([['paint_blue', true], ['rail1', false]]);
+    expect(s[0]!.from).toBeCloseTo(0.5);
+    expect(s[1]!.from).toBe(0);
+    expect(s[1]!.to).toBeCloseTo(0.5);
+    expect(unlockSteps(500, 500)).toHaveLength(1);
+    expect(unlockSteps(10_000_000, 10_000_001)).toEqual([]);
+  });
+});
+
 describe('derived unlocks', () => {
   it('union the stored list and never remove', () => {
     const d = deriveUnlocked(1200, ['laser1', 'paint_gold', 'mystery']);
@@ -66,6 +103,26 @@ describe('breakableWith', () => {
     expect(breakableWith('metal', 2, s)).toBe(true);
     expect(breakableWith('metal', 3, s)).toBe(false);
     expect(breakableWith('protected', 1, s)).toBe(false);
+  });
+  it('basic toys break with any unlocked weapon', () => {
+    expect(breakableWith('basic', 1, new Set(['laser1']))).toBe(true);
+    expect(breakableWith('basic', 1, new Set(['rocket1']))).toBe(true);
+    expect(breakableWith('basic', 2, new Set(['laser1']))).toBe(false);
+    expect(breakableWith('basic', 1, new Set())).toBe(false);
+  });
+});
+
+describe('weaponFor', () => {
+  it('keeps the selected family for basic toys (no pointless swap)', () => {
+    const s = new Set(['laser1', 'rail1', 'rocket1']);
+    expect(weaponFor('basic', 1, s, 'rocket')).toBe('rocket');
+    expect(weaponFor('basic', 1, s, 'rail')).toBe('rail');
+    expect(weaponFor('basic', 1, s)).toBe('laser');
+  });
+  it('restricted materials still need their family', () => {
+    const s = new Set(['laser1', 'rail1', 'rocket1']);
+    expect(weaponFor('glass', 1, s, 'rocket')).toBe('rail');
+    expect(weaponFor('metal', 1, new Set(['laser1']), 'laser')).toBeNull();
   });
 });
 
