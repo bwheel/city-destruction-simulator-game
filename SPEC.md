@@ -170,7 +170,7 @@ Implementation notes:
 
 ### 4.4 Catastrophes table (v1: 5, drag and drop)
 
-All catastrophes are **original toy designs**: no faces copied from any franchise, no brand names, logos or character designs. Only **one catastrophe is active at a time** (this keeps performance in check). Each has its own charge ring. The first use after unlock is instant, and later uses need a full recharge.
+All catastrophes are **original toy designs**: no faces copied from any franchise, no brand names, logos or character designs. Only **one catastrophe is active at a time** (this keeps performance in check). Each has its own charge ring. The first use after unlock is instant, and later uses need a full recharge. *(Changed during implementation, 2026-12-18:* every unlocked catastrophe also starts **each level** fully charged (`CATASTROPHE_START_CHARGED` in `tuning.ts`), so a level never opens with an empty tray.)
 
 | ID | Name | Theme | Unlock at ★ | Power | Damage | Area / behavior | Duration | Recharge | Placement | Visual design (original) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -307,7 +307,7 @@ Destructive power grows exponentially in three ways at once: damage ×4 per tier
 
 ### 6.4 Unlock table (automatic, by lifetime score)
 
-Each unlock uses the same flow: mid-level unlocks get a **banner and a 1 s slow-mo**, and the new button pops into the tray, pulsing. A **full celebration card** always appears on the results screen.
+Each unlock uses the same flow: mid-level unlocks get a **banner and a 1 s slow-mo**, and the new button pops into the tray, pulsing. A **full celebration card** always appears at the end of the level: the cards queue up right after the rescue, just before the results screen, and every un-celebrated unlock gets one.
 
 | Lifetime ★ | Unlock | Type | Usually reached |
 |---|---|---|---|
@@ -509,7 +509,7 @@ All UI is an **HTML/CSS overlay** above the canvas (crisp, easy to lay out and e
   1. Intro swoop. A **pulsing arrow and a bouncing hand** point at the nearest big wooden house. Voice: "Click here!" Nothing else is on screen except the score.
   2. On the first break: a "Wow!" voice, an extra-big confetti burst, and the arrow disappears.
   3. After 3 breaks, the Boom Meter pulses and a sparkle flies from the next break into the meter (showing what it is for).
-  4. The first time the cursor hovers a 🔒 or mismatched object: a padlock or boing animation, and the voice says "Later!"
+  4. The first time the cursor hovers a 🔒 or mismatched object: a padlock or boing animation, and the voice says "Later!" (as implemented: "Later!" for the padlock; for a mismatch the voice names the right weapon instead, e.g. "Try blue!", and that button pulses)
 - **New weapon family** (first level after unlocking): the new button pulses, and an arrow arcs from the button to a matching-color target.
 - **First catastrophe (the UFO Grabber):** a ghost hand demonstrates dragging from the button to the city (loops until the player tries). Voice: "Drag it!" Once the UFO is down, the ghost hand wiggles the mouse to show that the UFO follows it.
 - **Idle helper (every level):** 10 s with no successful hit → the arrow points at the nearest breakable target and the matching weapon button pulses. 25 s with a ready catastrophe → that button wiggles harder.
@@ -771,7 +771,7 @@ There is no ECS library: plain arrays of plain objects, plus systems. `logic/` o
 
 - **Intact objects** are a **fixed** (static) or **kinematic** (vehicles) Rapier body with a compound collider of cuboids and cylinders (simplified from the parts: usually 1–3 colliders). Collider user data maps back to `CityObject.id`. **Weapon targeting uses Rapier queries** (`castRay`, `intersectionsWithRay`, `intersectionsWithShape`), so physics is the single source of truth for hit testing.
 - **Rendering intact objects:** each part is one instance in a shared `InstancedBatch` keyed by `(unitShape, materialKind)`, where materialKind is opaque-toon, glass-transparent or emissive. A unit cube scaled by the instance matrix covers every box. The per-instance color comes from `instanceColor`. The **whole city is drawn in roughly 10–20 draw calls.**
-- **On break:** free the object's instance slots and collider. For each part, take a pooled **debris body** (dynamic, cuboid or ball collider matching the part's scale), set its pose, and apply the impulse and torque. Debris instances live in separate debris batches.
+- **On break:** free the object's instance slots and collider. For each part, take a pooled **debris body** (dynamic, cuboid or ball collider matching the part's scale), set its pose, and apply the impulse and torque. Debris instances share the same per-(shape, material) instanced batches as intact objects (one draw call per batch instead of two; changed during implementation).
 - **Collision groups:** debris ↔ ground, debris ↔ intact objects, debris ↔ debris (on in high/medium quality, off in low), debris ↔ vehicles. Projectiles are not physics bodies (they are simulated kinematically and resolved with ray and sphere queries).
 - **Settle and cleanup lifecycle:**
   1. *Active* (dynamic body).
@@ -901,21 +901,23 @@ Rules for every milestone (for future Claude Code sessions):
 
 ### Status
 
-- [ ] M0 Skeleton and deploy
-- [ ] M1 First smash (playable minimum)
-- [ ] M2 Debris performance
-- [ ] M3 Rule of three and first sounds
-- [ ] M4 Level flow, save and menus
-- [ ] M5 Moving traffic and trains
-- [ ] M6 Progression and unlocks
-- [ ] M7 Catastrophes I (framework, UFO Grabber, Stomper)
-- [ ] M8 Rescue and rebuild
-- [ ] M9 Full audio and music
-- [ ] M10 Levels 2–3 content
-- [ ] M11 Levels 4–5 content and Catastrophes II
-- [ ] M12 Onboarding and hints
-- [ ] M13 Cosmetics, Garage, Settings and parent gate
-- [ ] M14 Polish, performance pass, v1.0 release
+Code for every milestone was written in one pass on branch `v1-implementation` (2026-12-18). The boxes below stay unticked until each milestone's *Done when* check has been run **on the real laptop / with the real player**, which the implementation session could not do. What was verified there: `npm run typecheck`, `npm test` (96 tests, including the §6.3 invariant with generated cities) and `npm run build` are green, and headless-Chromium smoke runs (software rendering) of menu → map → L1 tutorial → smashing → all 5 catastrophes → meter full → bonus → rescue → unlock cards → results, plus 25 s of `?stress`, show no console errors.
+
+- [ ] M0 Skeleton and deploy — code done; needs Pages enabled (§12.4) and a first push to `main`
+- [ ] M1 First smash (playable minimum) — code done
+- [ ] M2 Debris performance — code done; needs the 2-minute ≥ 55 fps run on the 2015 MacBook in Firefox
+- [ ] M3 Rule of three and first sounds — code done; sounds not yet heard by a person
+- [ ] M4 Level flow, save and menus — code done
+- [ ] M5 Moving traffic and trains — code done; needs the 5-minute no-stuck-vehicles watch
+- [ ] M6 Progression and unlocks — code done
+- [ ] M7 Catastrophes I (framework, UFO Grabber, Stomper) — code done; needs mouse feel + fps check
+- [ ] M8 Rescue and rebuild — code done
+- [ ] M9 Full audio and music — code done; needs a listening pass (levels, clipping, voice on Pop!_OS)
+- [ ] M10 Levels 2–3 content — code done; needs the 2–4 minute timing playtest
+- [ ] M11 Levels 4–5 content and Catastrophes II — code done; needs a full L1→finale run without `?debug`
+- [ ] M12 Onboarding and hints — code done; needs the §14.3 kid playtest
+- [ ] M13 Cosmetics, Garage, Settings and parent gate — code done (the Garage "turntable" is the owned vehicles circling on the menu city)
+- [ ] M14 Polish, performance pass, v1.0 release — not started (needs playtests on the family laptop)
 
 ### Milestones
 
@@ -929,7 +931,7 @@ Rules for every milestone (for future Claude Code sessions):
 - *Done when:* clicking a house 5 times makes it pop apart with bouncing blocks and the score goes up by 40. Everything is clickable with no errors in the console.
 
 **M2: Debris performance**
-- InstancedBatch for intact objects and debris; debris pool; settle → rubble → despawn lifecycle; budgets; PerfGovernor; debug overlay (fps, active bodies, rubble count, draw calls, current quality, and the WebGL renderer string, with a warning on software rendering such as "llvmpipe"). A **stress scene** (`?debug&stress`) with 60 buildings and an auto-fire bot.
+- InstancedBatch for intact objects and debris; debris pool; settle → rubble → despawn lifecycle; budgets; PerfGovernor; debug overlay (fps, active bodies, rubble count, draw calls, current quality, and the WebGL renderer string, with a warning on software rendering such as "llvmpipe"). A **stress scene** (`?stress`): as implemented, it loads Robot City (~175 destructibles, more than 60 buildings) with everything unlocked, plus an auto-fire bot that cycles weapons and drops catastrophes.
 - *Done when:* 2 minutes of auto-fire on the stress scene holds ≥ 55 fps on medium quality on the **real 2015 MacBook Pro in Firefox** (check `about:support` first, §11.6), and the heap stays flat. Until it's tested there, use a dev machine with 4× CPU throttle as a stand-in.
 
 **M3: Rule of three and first sounds**
